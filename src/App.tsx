@@ -1,0 +1,256 @@
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db } from './db/database';
+import { loadAISettings, saveAISettings } from './services/ai/settings';
+import {
+  normalizeAllSavedGarmentBackgrounds,
+  STUDIO_BG_HEX,
+} from './services/image/studioCanvas';
+import {
+  loadPersonalStyleProfile,
+  savePersonalStyleProfile,
+} from './services/styling/storage';
+import type { PersonalStyleProfile } from './services/styling/personalStyleEngine';
+import { useCloudSync } from './hooks/useCloudSync';
+import type { AISettings, GarmentItem } from './types/wardrobe';
+import { AppShell, type AppTab } from './components/layout/AppShell';
+import { ErrorBoundary } from './components/common/ErrorBoundary';
+import { MobileInstallBanner } from './components/common/MobileInstallBanner';
+import { WardrobeGrid } from './components/wardrobe/WardrobeGrid';
+import { AddGarmentModal } from './components/wardrobe/AddGarmentModal';
+import { GarmentDetailDrawer } from './components/wardrobe/GarmentDetailDrawer';
+import { OnboardingModal } from './components/onboarding/OnboardingModal';
+
+const ColorPaletteStudio = lazy(() =>
+  import('./components/palette/ColorPaletteStudio').then((m) => ({
+    default: m.ColorPaletteStudio,
+  })),
+);
+const SettingsView = lazy(() =>
+  import('./components/settings/SettingsView').then((m) => ({
+    default: m.SettingsView,
+  })),
+);
+const OutfitsHub = lazy(() =>
+  import('./components/outfits/OutfitsHub').then((m) => ({
+    default: m.OutfitsHub,
+  })),
+);
+const GapAnalysisView = lazy(() =>
+  import('./components/gaps/GapAnalysisView').then((m) => ({
+    default: m.GapAnalysisView,
+  })),
+);
+const PlanView = lazy(() =>
+  import('./components/plan/PlanView').then((m) => ({
+    default: m.PlanView,
+  })),
+);
+
+export default function App() {
+  const [activeTab, setActiveTab] = useState<AppTab>('wardrobe');
+  const [settings, setSettings] = useState<AISettings>(() => loadAISettings());
+  const [personalStyle, setPersonalStyle] = useState<PersonalStyleProfile>(() =>
+    loadPersonalStyleProfile(),
+  );
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [selectedGarmentId, setSelectedGarmentId] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const bgMigrationStartedRef = useRef(false);
+
+  const garments = useLiveQuery(() => db.garments.orderBy('createdAt').reverse().toArray(), []) ?? [];
+  const outfits = useLiveQuery(() => db.outfits.orderBy('createdAt').reverse().toArray(), []) ?? [];
+  const plannedDays = useLiveQuery(() => db.plannedDays.toArray(), []) ?? [];
+  const colorProfile = useLiveQuery(() => db.colorProfiles.get('primary'), []) ?? null;
+
+  const selectedGarment: GarmentItem | null =
+    selectedGarmentId ? garments.find((g) => g.id === selectedGarmentId) ?? null : null;
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 3500);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  // One-time local background unification for existing saved garments (0 AI tokens)
+  useEffect(() => {
+    if (bgMigrationStartedRef.current) return;
+    if (garments.length === 0) return;
+    if (localStorage.getItem('wardrobe_studio_bg_unified_v1') === STUDIO_BG_HEX) return;
+    bgMigrationStartedRef.current = true;
+    void normalizeAllSavedGarmentBackgrounds()
+      .then(() => {
+        localStorage.setItem('wardrobe_studio_bg_unified_v1', STUDIO_BG_HEX);
+      })
+      .catch((err) => {
+        console.warn('Background unification migration skipped:', err);
+      })
+      .finally(() => {
+        bgMigrationStartedRef.current = false;
+      });
+  }, [garments.length]);
+
+  const handleUpdateSettings = (next: AISettings) => {
+    setSettings(next);
+    saveAISettings(next);
+  };
+
+  const cloudSync = useCloudSync({
+    onSyncedToast: (msg) => setToast(msg),
+    onPersonalStyleSynced: (next) => setPersonalStyle(next),
+  });
+
+  const handleUpdatePersonalStyle = (next: PersonalStyleProfile) => {
+    setPersonalStyle(next);
+    savePersonalStyleProfile(next);
+    cloudSync.markPersonalStyleDirty();
+  };
+
+  const handleToggleAIPaused = () => {
+    handleUpdateSettings({ ...settings, aiPaused: !settings.aiPaused });
+  };
+
+  const handleCompleteOnboarding = (action?: 'palette' | 'add') => {
+    handleUpdateSettings({ ...settings, onboardingCompleted: true });
+    if (action === 'palette') {
+      setActiveTab('palette');
+    } else if (action === 'add') {
+      setShowAddModal(true);
+    }
+  };
+
+  return (
+    <AppShell
+      activeTab={activeTab}
+      onTabChange={setActiveTab}
+      onOpenAdd={() => setShowAddModal(true)}
+      settings={settings}
+      onToggleAIPaused={handleToggleAIPaused}
+      garmentCount={garments.length}
+      hasPalette={Boolean(colorProfile)}
+      cloudSync={{
+        status: cloudSync.status,
+        providerId: cloudSync.providerId,
+        lastSyncedAt: cloudSync.lastSyncedAt,
+        pendingChanges: cloudSync.pendingChanges,
+        onSyncNow: () => void cloudSync.syncNow(),
+        onOpenSettings: () => setActiveTab('settings'),
+      }}
+    >
+      {activeTab === 'wardrobe' && (
+        <WardrobeGrid
+          garments={garments}
+          colorProfile={colorProfile}
+          onSelectGarment={(item) => setSelectedGarmentId(item.id)}
+          onOpenAdd={() => setShowAddModal(true)}
+        />
+      )}
+
+      <ErrorBoundary>
+        <Suspense
+          fallback={
+            <div className="py-16 text-center text-sm text-[#5E584F]">Loading…</div>
+          }
+        >
+        {activeTab === 'palette' && (
+          <ColorPaletteStudio
+            colorProfile={colorProfile}
+            settings={settings}
+            onGoSettings={() => setActiveTab('settings')}
+          />
+        )}
+
+        {activeTab === 'outfits' && (
+          <OutfitsHub
+            garments={garments}
+            outfits={outfits}
+            colorProfile={colorProfile}
+            settings={settings}
+            personalStyle={personalStyle}
+            onUpdatePersonalStyle={handleUpdatePersonalStyle}
+            onSavedToast={(msg) => setToast(msg)}
+          />
+        )}
+
+        {activeTab === 'plan' && (
+          <PlanView
+            garments={garments}
+            outfits={outfits}
+            plannedDays={plannedDays}
+            colorProfile={colorProfile}
+            settings={settings}
+            onSavedToast={(msg) => setToast(msg)}
+          />
+        )}
+
+        {activeTab === 'gaps' && (
+          <GapAnalysisView
+            garments={garments}
+            colorProfile={colorProfile}
+            settings={settings}
+            personalStyle={personalStyle}
+            onUpdatePersonalStyle={handleUpdatePersonalStyle}
+          />
+        )}
+
+        {activeTab === 'settings' && (
+          <SettingsView
+            settings={settings}
+            onUpdateSettings={handleUpdateSettings}
+            garmentCount={garments.length}
+            garments={garments}
+            colorProfile={colorProfile}
+            personalStyle={personalStyle}
+            onUpdatePersonalStyle={handleUpdatePersonalStyle}
+            cloudSync={cloudSync}
+          />
+        )}
+        </Suspense>
+      </ErrorBoundary>
+
+      {showAddModal && (
+        <AddGarmentModal
+          settings={settings}
+          onClose={() => setShowAddModal(false)}
+          onSaved={(count) => {
+            setShowAddModal(false);
+            setActiveTab('wardrobe');
+            setToast(`Added ${count} garment${count === 1 ? '' : 's'} to your closet.`);
+          }}
+        />
+      )}
+
+      {selectedGarment && (
+        <GarmentDetailDrawer
+          item={selectedGarment}
+          colorProfile={colorProfile}
+          settings={settings}
+          onClose={() => setSelectedGarmentId(null)}
+        />
+      )}
+
+      {!settings.onboardingCompleted && (
+        <OnboardingModal
+          settings={settings}
+          onUpdateSettings={handleUpdateSettings}
+          cloudSync={cloudSync}
+          hasColorProfile={Boolean(colorProfile)}
+          garmentCount={garments.length}
+          onComplete={handleCompleteOnboarding}
+        />
+      )}
+
+      {settings.onboardingCompleted && <MobileInstallBanner />}
+
+      {toast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-20 md:bottom-6 right-4 md:right-6 z-50 px-5 py-2.5 rounded-full bg-[#5F6857] text-[#FAF7F2] text-xs font-medium shadow-xl"
+        >
+          {toast}
+        </div>
+      )}
+    </AppShell>
+  );
+}
