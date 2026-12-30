@@ -21,7 +21,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error('Wardrobe Studio boundary caught error:', error, info);
+    console.error('Tela boundary caught error:', error, info);
   }
 
   render() {

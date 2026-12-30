@@ -144,7 +144,7 @@ export async function exportLookbookPng(
 
   ctx.fillStyle = '#9C9486';
   ctx.font = '500 15px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-  ctx.fillText('WARDROBE STUDIO', W / 2, 1304);
+  ctx.fillText('TELA', W / 2, 1304);
 
   return new Promise((resolve, reject) => {
     canvas.toBlob(

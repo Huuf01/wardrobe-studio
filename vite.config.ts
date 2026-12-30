@@ -12,8 +12,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png'],
       manifest: {
-        name: 'Wardrobe Studio',
-        short_name: 'Wardrobe',
+        name: 'Tela',
+        short_name: 'Tela',
         description: 'Private local-first wardrobe catalog, color palette studio, and styling assistant.',
         theme_color: '#FAF9F6',
         background_color: '#FAF9F6',

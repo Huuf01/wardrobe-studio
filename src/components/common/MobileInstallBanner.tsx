@@ -83,7 +83,7 @@ export function MobileInstallBanner() {
         {platform === 'ios'
           ? 'Install app: tap Share → Add to Home Screen'
           : deferredPrompt
-            ? 'Install Wardrobe Studio on your home screen'
+            ? 'Install Tela on your home screen'
             : 'Install app: browser menu → Add to Home screen'}
       </span>
       {platform === 'android' && deferredPrompt && (

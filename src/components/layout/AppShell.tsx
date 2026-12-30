@@ -90,7 +90,7 @@ export function AppShell({
             </div>
             <div>
               <h1 className="font-editorial text-2xl font-semibold leading-none tracking-tight">
-                Wardrobe Studio
+                Tela
               </h1>
             </div>
           </div>
@@ -156,8 +156,7 @@ export function AppShell({
               <Shirt className="w-3.5 h-3.5" />
             </div>
             <span className="font-editorial text-lg sm:text-xl font-semibold whitespace-nowrap truncate">
-              <span className="sm:hidden">Wardrobe</span>
-              <span className="hidden sm:inline">Wardrobe Studio</span>
+              Tela
             </span>
           </div>
 

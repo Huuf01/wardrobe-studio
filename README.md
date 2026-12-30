@@ -1,4 +1,4 @@
-# Wardrobe Studio
+# Tela
 
 A private, zero-server **Progressive Web App (PWA)** that turns everyday photos of your clothes into clean boutique-style catalog images, builds a personal 12-season color palette, generates balanced 3-layer outfits across all four seasons, and identifies high-impact wardrobe gaps.
 
@@ -28,7 +28,7 @@ Open the printed `http://localhost:5173` URL in your browser.
 
 ## Sharing With Friends & Family (Free Hosting)
 
-Because Wardrobe Studio is a 100% static local-first app, everyone who opens the link gets their own completely private closet stored on their own device — zero server costs.
+Because Tela is a 100% static local-first app, everyone who opens the link gets their own completely private closet stored on their own device — zero server costs.
 
 1. Push this repository to GitHub (your personal `Images/` folder is already listed in `.gitignore`).
 2. Open **Repository → Settings → Pages**.
@@ -39,7 +39,7 @@ Friends and family can open the link on desktop or phone and choose **Add to Hom
 
 ## Cross-Device Sync (Bring Your Own Cloud)
 
-Wardrobe Studio supports optional **$0-server cross-device sync** using your own cloud account so you can snap photos on your phone PWA and see the exact same closet on your laptop.
+Tela supports optional **$0-server cross-device sync** using your own cloud account so you can snap photos on your phone PWA and see the exact same closet on your laptop.
 
 - **Incremental delta sync:** Only new or modified garments, WebP images, outfits, calendar plans, color palettes, and personal style weights are transferred.
 - **Offline-first:** Local `IndexedDB` stays the fast cache. Offline edits are queued and automatically synced when you reconnect (last-write-wins with deletion tombstones).

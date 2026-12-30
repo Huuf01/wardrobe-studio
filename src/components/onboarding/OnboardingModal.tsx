@@ -159,7 +159,7 @@ export function OnboardingModal({
               </div>
               <div>
                 <h2 id={titleId} className="font-editorial text-3xl font-semibold text-[#1F1D1A]">
-                  Welcome to Wardrobe Studio
+                  Welcome to Tela
                 </h2>
                 <p className="text-sm text-[#5E584F] mt-1.5">
                   Sync your closet across phone and laptop using your own cloud account — or use it offline on this device.
