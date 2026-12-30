@@ -10,7 +10,6 @@ import {
   Plus,
   Trash2,
   RotateCw,
-  Zap,
 } from 'lucide-react';
 import {
   BOTTOM_RISE_OPTIONS,
@@ -37,9 +36,7 @@ import {
 } from '../../types/wardrobe';
 import {
   makeThumbnailBlob,
-  preloadBackgroundRemoval,
   processGarmentInstantFrame,
-  processGarmentOffline,
   rotateBlob90,
 } from '../../services/image/studioCanvas';
 import {
@@ -95,7 +92,7 @@ function makeDefaultDraft(file: File): DraftGarment {
     file,
     status: 'queued',
     progressLabel: 'Waiting…',
-    imageMode: 'offline_cutout',
+    imageMode: 'original',
     name: cleanName || 'New Garment',
     category: 'tshirts_tops',
     subcategory: 'T-Shirt',
@@ -130,9 +127,6 @@ function PreviewImage({
 export function AddGarmentModal({ settings, onClose, onSaved }: AddGarmentModalProps) {
   const [drafts, setDrafts] = useState<DraftGarment[]>([]);
   const [activeIndex, setActiveIndex] = useState(0);
-  const [awaitingBatchConfirm, setAwaitingBatchConfirm] = useState(false);
-  const [batchUseAI, setBatchUseAI] = useState(true);
-  const [uploadMode, setUploadMode] = useState<'cutout' | 'instant'>('cutout');
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [isProcessingQueue, setIsProcessingQueue] = useState(false);
@@ -145,15 +139,11 @@ export function AddGarmentModal({ settings, onClose, onSaved }: AddGarmentModalP
 
   const activeVision = getActiveVisionProvider(settings);
   const activeImageEdit = getActiveImageEditProvider(settings);
-  const autoFlatLayEnabled = Boolean(settings.autoFlatLayOnUpload && activeImageEdit);
-  const anyAIConfigured = Boolean(activeVision || autoFlatLayEnabled);
 
   const activeDraft = drafts[activeIndex] ?? null;
 
-  // Preload lightweight quantized segmentation model once when modal opens
   useEffect(() => {
     unmountedRef.current = false;
-    preloadBackgroundRemoval();
     return () => {
       unmountedRef.current = true;
     };
@@ -172,53 +162,48 @@ export function AddGarmentModal({ settings, onClose, onSaved }: AddGarmentModalP
     );
   };
 
-  const processQueue = async (items: DraftGarment[], allowAI: boolean) => {
+  const processQueue = async (items: DraftGarment[]) => {
     setIsProcessingQueue(true);
     let flatLayQuotaHit = false;
-    let nextIdx = 0;
+    const total = items.length;
 
-    const processSingle = async (draft: DraftGarment) => {
+    const processSingle = async (draft: DraftGarment, idx: number) => {
       if (unmountedRef.current) return;
+      const stepLabel = total > 1 ? ` (${idx + 1} of ${total})` : '';
       try {
         updateDraft(draft.queueId, {
           status: 'processing',
-          progressLabel:
-            uploadMode === 'instant'
-              ? 'Formatting studio card…'
-              : 'Removing background locally…',
+          progressLabel: `Preparing photo${stepLabel}…`,
           errorMsg: undefined,
         });
 
-        const offline =
-          uploadMode === 'instant'
-            ? await processGarmentInstantFrame(draft.file, (msg) => {
-                if (!unmountedRef.current) updateDraft(draft.queueId, { progressLabel: msg });
-              })
-            : await processGarmentOffline(draft.file, (msg) => {
-                if (!unmountedRef.current) updateDraft(draft.queueId, { progressLabel: msg });
-              });
+        const prepared = await processGarmentInstantFrame(draft.file, (msg) => {
+          if (!unmountedRef.current) {
+            updateDraft(draft.queueId, { progressLabel: `${msg}${stepLabel}` });
+          }
+        });
 
         if (unmountedRef.current) return;
 
         let nextPatch: Partial<DraftGarment> = {
-          originalBlob: offline.originalBlob,
-          cutoutBlob: offline.cutoutBlob,
-          thumbnailBlob: offline.thumbnailBlob,
-          colors: offline.extractedColors,
-          imageMode: uploadMode === 'instant' ? 'original' : 'offline_cutout',
+          originalBlob: prepared.originalBlob,
+          thumbnailBlob: prepared.thumbnailBlob,
+          colors: prepared.extractedColors,
+          imageMode: 'original',
         };
         updateDraft(draft.queueId, nextPatch);
 
         let detectedCategory: ClothingCategory = draft.category;
         const notes: string[] = [];
 
-        if (allowAI && activeVision && !unmountedRef.current) {
+        // Always auto-tag when an AI vision provider is configured
+        if (activeVision && !unmountedRef.current) {
           try {
             updateDraft(draft.queueId, {
-              progressLabel: `Auto-tagging with ${activeVision.adapter.label}…`,
+              progressLabel: `Auto-tagging${stepLabel}…`,
             });
             const rawAiMeta = await activeVision.adapter.analyzeGarment(
-              offline.originalBlob,
+              prepared.originalBlob,
               activeVision.apiKey,
               activeVision.model,
             );
@@ -230,7 +215,7 @@ export function AddGarmentModal({ settings, onClose, onSaved }: AddGarmentModalP
             const validColors =
               Array.isArray(aiMeta.colors) && aiMeta.colors.length > 0
                 ? aiMeta.colors
-                : offline.extractedColors;
+                : prepared.extractedColors;
             nextPatch = {
               ...nextPatch,
               name: aiMeta.name || draft.name,
@@ -255,19 +240,17 @@ export function AddGarmentModal({ settings, onClose, onSaved }: AddGarmentModalP
           }
         }
 
-        // Only auto-run AI Flat-Lay when explicitly opted in via Settings
-        if (allowAI && autoFlatLayEnabled && activeImageEdit) {
+        // Always run AI Flat-Lay ("Cleaned") when an image-edit provider is configured
+        if (activeImageEdit && !unmountedRef.current) {
           if (flatLayQuotaHit) {
-            notes.push(
-              'AI Flat-Lay skipped: API image quota reached — free Gemini keys require billing for image edits.',
-            );
+            notes.push('Clean skipped: API quota reached.');
           } else {
             try {
               updateDraft(draft.queueId, {
-                progressLabel: `Generating studio flat-lay with ${activeImageEdit.adapter.label}…`,
+                progressLabel: `Cleaning photo${stepLabel}…`,
               });
               const flatLayBlob = await generateAIFlatLay(
-                offline.originalBlob,
+                prepared.originalBlob,
                 settings,
                 detectedCategory,
               );
@@ -283,11 +266,9 @@ export function AddGarmentModal({ settings, onClose, onSaved }: AddGarmentModalP
               const msg = err instanceof Error ? err.message : 'Unknown error';
               if (/429|quota|limit:\s*0/i.test(msg)) {
                 flatLayQuotaHit = true;
-                notes.push(
-                  'AI Flat-Lay skipped: API image quota reached — free Gemini keys require billing for image edits.',
-                );
+                notes.push('Clean skipped: API quota reached.');
               } else {
-                notes.push(`AI Flat-Lay skipped: ${msg}`);
+                notes.push(`Clean skipped: ${msg}`);
               }
             }
           }
@@ -295,7 +276,7 @@ export function AddGarmentModal({ settings, onClose, onSaved }: AddGarmentModalP
 
         updateDraft(draft.queueId, {
           status: 'ready',
-          progressLabel: 'Ready to review',
+          progressLabel: 'Ready',
           aiNote: notes.length > 0 ? notes.join(' • ') : undefined,
         });
       } catch (err) {
@@ -307,14 +288,14 @@ export function AddGarmentModal({ settings, onClose, onSaved }: AddGarmentModalP
       }
     };
 
-    const workerCount = Math.min(2, items.length);
-    const workers = Array.from({ length: workerCount }, async () => {
-      while (nextIdx < items.length && !unmountedRef.current) {
-        const current = items[nextIdx++];
-        await processSingle(current);
+    // Process strictly sequentially (1 photo at a time) with a short yield between items
+    // so mobile browsers never freeze or run out of memory on multi-photo batches.
+    for (let i = 0; i < items.length && !unmountedRef.current; i++) {
+      await processSingle(items[i], i);
+      if (i < items.length - 1 && !unmountedRef.current) {
+        await new Promise((resolve) => setTimeout(resolve, 30));
       }
-    });
-    await Promise.all(workers);
+    }
 
     if (!unmountedRef.current) {
       setIsProcessingQueue(false);
@@ -330,21 +311,7 @@ export function AddGarmentModal({ settings, onClose, onSaved }: AddGarmentModalP
     const startIdx = drafts.length;
     setDrafts((prev) => [...prev, ...newDrafts]);
     setActiveIndex(startIdx);
-
-    // Cost guardrail: show a clear confirmation banner before batch AI runs
-    if (newDrafts.length > 1 && anyAIConfigured) {
-      setBatchUseAI(true);
-      setAwaitingBatchConfirm(true);
-    } else {
-      void processQueue(newDrafts, anyAIConfigured);
-    }
-  };
-
-  const handleConfirmBatch = (useAI: boolean) => {
-    setAwaitingBatchConfirm(false);
-    setBatchUseAI(useAI);
-    const pending = drafts.filter((d) => d.status === 'queued');
-    void processQueue(pending, useAI);
+    void processQueue(newDrafts);
   };
 
   const handleRotateDraft = async (draft: DraftGarment) => {
@@ -355,9 +322,7 @@ export function AddGarmentModal({ settings, onClose, onSaved }: AddGarmentModalP
       const nextCutout = draft.cutoutBlob ? await rotateBlob90(draft.cutoutBlob) : undefined;
       const nextFlat = draft.aiFlatlayBlob ? await rotateBlob90(draft.aiFlatlayBlob) : undefined;
       const activeBlob =
-        (draft.imageMode === 'ai_flatlay' && nextFlat) ||
-        (draft.imageMode === 'offline_cutout' && nextCutout) ||
-        nextOrig;
+        (draft.imageMode === 'ai_flatlay' && nextFlat) || nextOrig;
       const nextThumb = await makeThumbnailBlob(activeBlob);
       updateDraft(draft.queueId, {
         originalBlob: nextOrig,
@@ -503,14 +468,11 @@ export function AddGarmentModal({ settings, onClose, onSaved }: AddGarmentModalP
   };
 
   const readyCount = drafts.filter((d) => d.status === 'ready').length;
-  const queuedCount = drafts.filter((d) => d.status === 'queued').length;
 
   const displayedBlob = activeDraft
     ? activeDraft.imageMode === 'ai_flatlay' && activeDraft.aiFlatlayBlob
       ? activeDraft.aiFlatlayBlob
-      : activeDraft.imageMode === 'original'
-        ? activeDraft.originalBlob
-        : activeDraft.cutoutBlob ?? activeDraft.originalBlob
+      : activeDraft.originalBlob
     : undefined;
 
   return (
@@ -528,21 +490,10 @@ export function AddGarmentModal({ settings, onClose, onSaved }: AddGarmentModalP
         className="bg-[#FAF9F6] w-full max-w-5xl max-h-[92vh] rounded-3xl border border-[#E5E0D7] shadow-2xl flex flex-col overflow-hidden"
       >
         {/* Header */}
-        <div className="px-6 py-4 border-b border-[#E5E0D7] flex items-center justify-between bg-white">
-          <div>
-            <h2 id={titleId} className="font-editorial text-2xl font-semibold leading-none">
-              Add Clothes
-            </h2>
-            <p className="text-xs text-[#686259] mt-1">
-              Single upload or batch queue •{' '}
-              {uploadMode === 'instant'
-                ? 'Instant import (skip background removal)'
-                : 'Fast smart cutout (isnet_quint8 + WebGPU)'}
-              {autoFlatLayEnabled && activeImageEdit
-                ? ` + ${activeImageEdit.adapter.label} flat-lay`
-                : ''}
-            </p>
-          </div>
+        <div className="px-5 py-4 border-b border-[#E5E0D7] flex items-center justify-between bg-white">
+          <h2 id={titleId} className="font-editorial text-2xl font-semibold leading-none">
+            Add Clothes
+          </h2>
           <button
             onClick={onClose}
             aria-label="Close Add Clothes"
@@ -576,43 +527,8 @@ export function AddGarmentModal({ settings, onClose, onSaved }: AddGarmentModalP
           }}
         />
 
-        {/* Batch AI Confirmation Banner */}
-        {awaitingBatchConfirm && queuedCount > 0 && (
-          <div className="px-6 py-3.5 bg-[#F8EFE4] border-b border-[#E6D0B4] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-start gap-2.5 text-xs text-[#6A471D]">
-              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-              <div>
-                <strong>{queuedCount} photos queued.</strong> AI processing will use{' '}
-                {[
-                  activeVision ? `${activeVision.adapter.label} (auto-tag)` : null,
-                  autoFlatLayEnabled && activeImageEdit
-                    ? `${activeImageEdit.adapter.label} (iron & flat-lay)`
-                    : null,
-                ]
-                  .filter(Boolean)
-                  .join(' + ')}
-                . Would you like to run AI on this batch or use free offline cutouts only?
-              </div>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                onClick={() => handleConfirmBatch(false)}
-                className="px-3 py-1.5 rounded-lg bg-white border border-[#DCC4A6] text-xs font-medium text-[#5C3F1C] hover:bg-[#FAF4EC] cursor-pointer"
-              >
-                Offline Only
-              </button>
-              <button
-                onClick={() => handleConfirmBatch(true)}
-                className="px-3 py-1.5 rounded-lg bg-[#1F1D1A] text-[#FAF9F6] text-xs font-medium hover:bg-[#34312C] cursor-pointer"
-              >
-                Run AI Batch ({queuedCount})
-              </button>
-            </div>
-          </div>
-        )}
-
         {/* Body */}
-        <div className="flex-1 overflow-y-auto p-5 md:p-6">
+        <div className="flex-1 overflow-y-auto p-4 md:p-6">
           {drafts.length === 0 ? (
             <div
               onDragOver={(e) => e.preventDefault()}
@@ -627,44 +543,9 @@ export function AddGarmentModal({ settings, onClose, onSaved }: AddGarmentModalP
               </div>
               <div>
                 <h3 className="font-editorial text-2xl font-semibold">
-                  Drop garment photos here
+                  Add garment photos
                 </h3>
-                <p className="text-sm text-[#686259] mt-1.5 max-w-md mx-auto">
-                  Upload 1 item or select 10–100 at once. No models needed — we keep real colors and
-                  authentic wear intact.
-                </p>
               </div>
-              <div className="inline-flex p-1 rounded-xl bg-[#EFECE6] border border-[#E5E0D7]">
-                <button
-                  type="button"
-                  onClick={() => setUploadMode('cutout')}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
-                    uploadMode === 'cutout'
-                      ? 'bg-white text-[#1F1D1A] shadow-xs'
-                      : 'text-[#686259] hover:text-[#1F1D1A]'
-                  }`}
-                >
-                  <Sparkles className="w-3.5 h-3.5" />
-                  Fast Smart Cutout
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setUploadMode('instant')}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
-                    uploadMode === 'instant'
-                      ? 'bg-white text-[#1F1D1A] shadow-xs'
-                      : 'text-[#686259] hover:text-[#1F1D1A]'
-                  }`}
-                >
-                  <Zap className="w-3.5 h-3.5" />
-                  Instant Import (Skip Cutout)
-                </button>
-              </div>
-              <p className="text-[11px] text-[#8A8277]">
-                {uploadMode === 'instant'
-                  ? 'Best for 50–100+ items: saves in seconds. You can run Smart Cutout per item later.'
-                  : 'Default: quantized WebGPU cutout with hardened alpha mask for crisp dark fabrics.'}
-              </p>
               <div className="flex flex-wrap items-center justify-center gap-3">
                 <button
                   onClick={() => fileInputRef.current?.click()}
@@ -716,20 +597,12 @@ export function AddGarmentModal({ settings, onClose, onSaved }: AddGarmentModalP
                   {/* Left: Studio Preview & Automatic Before/After Slider */}
                   <div className="space-y-3">
                     {activeDraft.originalBlob &&
-                    (activeDraft.aiFlatlayBlob || activeDraft.cutoutBlob) &&
+                    activeDraft.aiFlatlayBlob &&
                     activeDraft.status !== 'processing' ? (
                       <BeforeAfterSlider
                         originalBlob={activeDraft.originalBlob}
-                        cleanedBlob={
-                          activeDraft.imageMode === 'ai_flatlay' && activeDraft.aiFlatlayBlob
-                            ? activeDraft.aiFlatlayBlob
-                            : activeDraft.cutoutBlob ?? activeDraft.aiFlatlayBlob!
-                        }
-                        cleanedLabel={
-                          activeDraft.imageMode === 'ai_flatlay' && activeDraft.aiFlatlayBlob
-                            ? 'AI Flat-Lay'
-                            : 'Cleaned Cutout'
-                        }
+                        cleanedBlob={activeDraft.aiFlatlayBlob}
+                        cleanedLabel="Cleaned"
                         alt={activeDraft.name}
                       />
                     ) : (
@@ -746,50 +619,12 @@ export function AddGarmentModal({ settings, onClose, onSaved }: AddGarmentModalP
                       </div>
                     )}
 
-                    {/* Plinth Primary Decision Pills */}
-                    {activeDraft.originalBlob &&
-                      (activeDraft.aiFlatlayBlob || activeDraft.cutoutBlob) && (
-                        <div className="grid grid-cols-2 gap-2.5">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              updateDraft(activeDraft.queueId, {
-                                imageMode: activeDraft.aiFlatlayBlob
-                                  ? 'ai_flatlay'
-                                  : 'offline_cutout',
-                              })
-                            }
-                            className={`py-2.5 px-4 text-xs font-medium cursor-pointer rounded-full transition-colors ${
-                              activeDraft.imageMode !== 'original'
-                                ? 'bg-[#5F6857] text-[#FAF7F2]'
-                                : 'bg-[#E9EAE2] text-[#464F3E] border border-[#CFD4C6]'
-                            }`}
-                          >
-                            Use cleaned image
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              updateDraft(activeDraft.queueId, { imageMode: 'original' })
-                            }
-                            className={`py-2.5 px-4 text-xs font-medium cursor-pointer rounded-full transition-colors ${
-                              activeDraft.imageMode === 'original'
-                                ? 'bg-[#25231E] text-[#FAF7F2]'
-                                : 'btn-parchment'
-                            }`}
-                          >
-                            Keep original
-                          </button>
-                        </div>
-                      )}
-
-                    {/* Side-by-Side Image Mode Switcher */}
-                    <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-[#EFECE6] border border-[#E5E0D7]">
+                    {/* 2-Way Image Mode Switcher: Original | Cleaned */}
+                    <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#EFECE6] border border-[#E5E0D7]">
                       {(
                         [
                           { id: 'original', label: 'Original', enabled: Boolean(activeDraft.originalBlob) },
-                          { id: 'offline_cutout', label: 'Offline Cutout', enabled: Boolean(activeDraft.cutoutBlob) },
-                          { id: 'ai_flatlay', label: 'AI Flat-Lay', enabled: Boolean(activeDraft.aiFlatlayBlob) },
+                          { id: 'ai_flatlay', label: 'Cleaned', enabled: Boolean(activeDraft.aiFlatlayBlob) },
                         ] as const
                       ).map((m) => (
                         <button
@@ -797,7 +632,8 @@ export function AddGarmentModal({ settings, onClose, onSaved }: AddGarmentModalP
                           disabled={!m.enabled}
                           onClick={() => updateDraft(activeDraft.queueId, { imageMode: m.id })}
                           className={`py-2 px-2 rounded-lg text-xs font-medium transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
-                            activeDraft.imageMode === m.id
+                            (activeDraft.imageMode === m.id) ||
+                            (m.id === 'original' && activeDraft.imageMode !== 'ai_flatlay')
                               ? 'bg-white text-[#1F1D1A] shadow-xs'
                               : 'text-[#686259] hover:text-[#1F1D1A]'
                           }`}
@@ -807,7 +643,7 @@ export function AddGarmentModal({ settings, onClose, onSaved }: AddGarmentModalP
                       ))}
                     </div>
 
-                    {/* Optional On-Demand AI Actions */}
+                    {/* Actions */}
                     <div className="flex flex-wrap gap-2">
                       {activeDraft.originalBlob && activeDraft.status === 'ready' && (
                         <button
@@ -815,7 +651,7 @@ export function AddGarmentModal({ settings, onClose, onSaved }: AddGarmentModalP
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-[#DED8CE] text-xs font-medium text-[#3E3A34] hover:bg-[#F5F2EC] cursor-pointer"
                         >
                           <RotateCw className="w-3.5 h-3.5" />
-                          Rotate 90°
+                          Rotate
                         </button>
                       )}
                       {activeVision && activeDraft.status === 'ready' && (
@@ -824,7 +660,7 @@ export function AddGarmentModal({ settings, onClose, onSaved }: AddGarmentModalP
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-[#DED8CE] text-xs font-medium text-[#3E3A34] hover:bg-[#F5F2EC] cursor-pointer"
                         >
                           <Sparkles className="w-3.5 h-3.5 text-[#8B6F4E]" />
-                          Re-run AI Auto-Tag
+                          Auto-Tag
                         </button>
                       )}
                       {activeImageEdit && activeDraft.status === 'ready' && (
@@ -833,7 +669,7 @@ export function AddGarmentModal({ settings, onClose, onSaved }: AddGarmentModalP
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-[#DED8CE] text-xs font-medium text-[#3E3A34] hover:bg-[#F5F2EC] cursor-pointer"
                         >
                           <Sparkles className="w-3.5 h-3.5 text-[#8B6F4E]" />
-                          {activeDraft.aiFlatlayBlob ? 'Regenerate AI Flat-Lay' : 'Generate AI Flat-Lay'}
+                          Clean Photo
                         </button>
                       )}
                       <button
@@ -1153,12 +989,6 @@ export function AddGarmentModal({ settings, onClose, onSaved }: AddGarmentModalP
                         )}
                       </div>
                     </div>
-
-                    {!batchUseAI && drafts.length > 1 && (
-                      <p className="text-[11px] text-[#5E584F]">
-                        Batch processed in offline mode to protect your API credits.
-                      </p>
-                    )}
                   </div>
                 </div>
               )}

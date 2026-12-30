@@ -88,12 +88,14 @@ export function buildFlatLayPrompt(category?: ClothingCategory): string {
   const presentation = category ? CATEGORY_MAP[category]?.studioPresentation : 'flatlay';
   const framing =
     presentation === 'profile'
-      ? 'Present this exact item cleanly on a flat, solid warm soft-sand studio background (#F2ECE3) in a crisp side-profile or 3/4 e-commerce product angle with a subtle natural contact shadow.'
-      : 'Lay this exact garment flat, neatly steamed/ironed, centered, top-down e-commerce flat-lay on a solid warm soft-sand studio background (#F2ECE3) with a subtle natural contact shadow.';
+      ? 'Present this exact item cleanly on a completely flat, uniform solid warm soft-sand background (#F2ECE3) in a crisp upright side-profile or 3/4 e-commerce product angle.'
+      : 'Lay this exact garment flat, neatly steamed/ironed, centered, upright vertically (collar/waistband at the top, hem/cuffs at the bottom), top-down e-commerce flat-lay on a completely flat, uniform solid warm soft-sand background (#F2ECE3).';
 
   return `${framing}
 Strict rules:
+- COMPLETELY SHADOWLESS: NO drop shadow, NO cast shadow, NO contact shadow, NO floor gradient, NO vignette. Background must be pure flat #F2ECE3 edge-to-edge.
 - NO human model, NO hands, NO mannequin, NO hanger, NO props, NO text overlays.
+- Always orient the garment upright (never sideways or upside down).
 - CRITICAL FIDELITY: Preserve the EXACT real-world fabric hue, saturation, pattern, texture, hardware, stitching, and logos.
 - PRESERVE AUTHENTIC WEAR: Do NOT erase or beautify real-world wear, fading, pilling, scuffs, creases from fabric structure, or minor damage. Only smooth messy photography folds so the garment silhouette reads clearly like a clean store catalog photo.`;
 }

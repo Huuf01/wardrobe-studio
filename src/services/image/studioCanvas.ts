@@ -3,13 +3,9 @@ import type { GarmentColor } from '../../types/wardrobe';
 import { inferUndertone, nearestColorName, rgbToHex } from '../color/cielab';
 
 export const STUDIO_BG_HEX = '#F2ECE3';
-export const ORIGINAL_MAX_DIM = 1600;
-export const SEGMENTATION_PROXY_DIM = 640;
+export const ORIGINAL_MAX_DIM = 1280;
 export const STUDIO_OUTPUT_SIZE = 1024;
 export const THUMBNAIL_SIZE = 320;
-
-let preloadStarted = false;
-let preferredDevice: 'gpu' | 'cpu' = 'gpu';
 
 export interface OfflineProcessingResult {
   originalBlob: Blob;
@@ -20,9 +16,7 @@ export interface OfflineProcessingResult {
 }
 
 /**
- * Sharpens and solidifies the alpha channel returned by segmentation.
- * Eliminates semi-transparent "ghosting" on glossy/dark fabrics (e.g. black leather)
- * while keeping crisp anti-aliased edges and clean background removal.
+ * Sharpens and solidifies an alpha channel (eliminates semi-transparent ghosting).
  */
 export function hardenAlphaChannel(data: Uint8ClampedArray): void {
   const low = 24;
@@ -38,29 +32,6 @@ export function hardenAlphaChannel(data: Uint8ClampedArray): void {
       data[i] = Math.round(((a - low) / span) * 255);
     }
   }
-}
-
-/**
- * Preloads the lightweight quantized segmentation model once per session
- * so the first garment upload starts immediately.
- */
-export function preloadBackgroundRemoval(): void {
-  if (preloadStarted) return;
-  preloadStarted = true;
-  void (async () => {
-    try {
-      const bgRemoval = await import('@imgly/background-removal');
-      try {
-        await bgRemoval.preload({ model: 'isnet_quint8', device: 'gpu' });
-        preferredDevice = 'gpu';
-      } catch {
-        preferredDevice = 'cpu';
-        await bgRemoval.preload({ model: 'isnet_quint8', device: 'cpu' });
-      }
-    } catch {
-      // Non-fatal: individual uploads will load or fall back gracefully
-    }
-  })();
 }
 
 /**
@@ -480,73 +451,9 @@ export function unifyStudioBackgroundImageData(
 }
 
 /**
- * Runs quantized WebGPU/CPU background removal on a 640px proxy, hardens the
- * alpha mask (preventing dark/glossy fabric ghosting), and composites it onto
- * `scaledCanvas` for a crisp foreground cutout.
- */
-async function segmentForegroundWithML(
-  rawImg: HTMLImageElement,
-  scaledCanvas: HTMLCanvasElement,
-): Promise<HTMLCanvasElement> {
-  const proxyCanvas = drawImageScaled(rawImg, SEGMENTATION_PROXY_DIM);
-  const proxyBlob = await compressCanvasToWebP(proxyCanvas, 0.85);
-
-  const bgRemoval = await import('@imgly/background-removal');
-  let fgProxyBlob: Blob;
-  if (preferredDevice === 'gpu') {
-    try {
-      fgProxyBlob = await bgRemoval.removeBackground(proxyBlob, {
-        model: 'isnet_quint8',
-        device: 'gpu',
-        output: { format: 'image/png', quality: 0.9 },
-      });
-    } catch {
-      preferredDevice = 'cpu';
-      fgProxyBlob = await bgRemoval.removeBackground(proxyBlob, {
-        model: 'isnet_quint8',
-        device: 'cpu',
-        output: { format: 'image/png', quality: 0.9 },
-      });
-    }
-  } else {
-    fgProxyBlob = await bgRemoval.removeBackground(proxyBlob, {
-      model: 'isnet_quint8',
-      device: 'cpu',
-      output: { format: 'image/png', quality: 0.9 },
-    });
-  }
-
-  const maskImg = await blobToImage(fgProxyBlob);
-  const maskCanvas = document.createElement('canvas');
-  maskCanvas.width = scaledCanvas.width;
-  maskCanvas.height = scaledCanvas.height;
-  const maskCtx = maskCanvas.getContext('2d');
-  if (!maskCtx) throw new Error('Canvas 2D context unavailable.');
-  maskCtx.drawImage(maskImg, 0, 0, maskCanvas.width, maskCanvas.height);
-
-  // Harden alpha mask to eliminate ghosting on glossy/dark fabrics (e.g. black leather)
-  const maskData = maskCtx.getImageData(0, 0, maskCanvas.width, maskCanvas.height);
-  hardenAlphaChannel(maskData.data);
-  maskCtx.putImageData(maskData, 0, 0);
-
-  // Composite hardened mask onto crisp high-resolution image
-  const fgCanvas = document.createElement('canvas');
-  fgCanvas.width = scaledCanvas.width;
-  fgCanvas.height = scaledCanvas.height;
-  const fgCtx = fgCanvas.getContext('2d');
-  if (!fgCtx) throw new Error('Canvas 2D context unavailable.');
-  fgCtx.drawImage(scaledCanvas, 0, 0);
-  fgCtx.globalCompositeOperation = 'destination-in';
-  fgCtx.drawImage(maskCanvas, 0, 0);
-  fgCtx.globalCompositeOperation = 'source-over';
-  return fgCanvas;
-}
-
-/**
- * Normalizes a flat-lay or cutout image blob so its studio background matches
+ * Normalizes a flat-lay image blob so its studio background matches
  * the exact target hex (default #F2ECE3 warm soft sand) with 0 AI tokens.
- * Automatically falls back to local ML segmentation if flood-fill detects bleed
- * into a light/white garment, or returns the original blob untouched if ML fails.
+ * Returns the original blob untouched if flood-fill detects bleed into a light garment.
  */
 export async function unifyFlatLayBackground(
   blob: Blob,
@@ -567,15 +474,7 @@ export async function unifyFlatLayBackground(
     ctx.putImageData(imageData, 0, 0);
     return compressCanvasToWebP(canvas, 0.9);
   }
-
-  try {
-    const fgCanvas = await segmentForegroundWithML(img, canvas);
-    const studioCanvas = renderStudioCardFromForeground(fgCanvas, STUDIO_OUTPUT_SIZE);
-    return compressCanvasToWebP(studioCanvas, 0.9);
-  } catch (err) {
-    console.warn('Flat-lay ML background fallback skipped; keeping original image:', err);
-    return blob;
-  }
+  return blob;
 }
 
 /**
@@ -759,71 +658,5 @@ export async function processGarmentInstantFrame(
     thumbnailBlob,
     extractedColors,
     usedBackgroundRemoval: false,
-  };
-}
-
-/**
- * Downscales and runs fast quantized WebGPU/CPU background removal on a 640px proxy,
- * hardens the alpha mask (fixing semi-transparent leather/dark-fabric ghosting),
- * and composites the mask onto the crisp original image for a #F2ECE3 studio card.
- * Falls back gracefully to a centered studio frame if removal fails.
- */
-export async function processGarmentOffline(
-  file: Blob,
-  onProgress?: (label: string) => void,
-): Promise<OfflineProcessingResult> {
-  onProgress?.('Preparing photo…');
-  const rawImg = await blobToImage(file);
-  const scaledOriginal = drawImageScaled(rawImg, ORIGINAL_MAX_DIM);
-  const originalBlob = await compressCanvasToWebP(scaledOriginal, 0.88);
-
-  let usedBackgroundRemoval = false;
-  let studioCanvas: HTMLCanvasElement;
-  let extractedColors: GarmentColor[];
-
-  try {
-    onProgress?.('Removing background locally…');
-    const fgCanvas = await segmentForegroundWithML(rawImg, scaledOriginal);
-    const fgCtx = fgCanvas.getContext('2d');
-    if (!fgCtx) throw new Error('Canvas 2D context unavailable.');
-    const imageData = fgCtx.getImageData(0, 0, fgCanvas.width, fgCanvas.height);
-    extractedColors = extractDominantColorsFromImageData(imageData.data, 3);
-    studioCanvas = renderStudioCardFromForeground(fgCanvas, STUDIO_OUTPUT_SIZE);
-    usedBackgroundRemoval = true;
-  } catch (err) {
-    console.warn('Offline background removal fallback triggered:', err);
-    onProgress?.('Centering original photo…');
-    const oCtx = scaledOriginal.getContext('2d');
-    if (oCtx) {
-      const cx = Math.floor(scaledOriginal.width * 0.25);
-      const cy = Math.floor(scaledOriginal.height * 0.25);
-      const cw = Math.max(1, Math.floor(scaledOriginal.width * 0.5));
-      const ch = Math.max(1, Math.floor(scaledOriginal.height * 0.5));
-      extractedColors = extractDominantColorsFromImageData(
-        oCtx.getImageData(cx, cy, cw, ch).data,
-        3,
-      );
-    } else {
-      extractedColors = [{ hex: '#888888', name: 'Slate Gray', undertone: 'neutral' }];
-    }
-    studioCanvas = renderStudioCardFromForeground(scaledOriginal, STUDIO_OUTPUT_SIZE);
-  }
-
-  onProgress?.('Generating studio card & thumbnail…');
-  const cutoutBlob = await compressCanvasToWebP(studioCanvas, 0.88);
-  const thumbnailCanvas = document.createElement('canvas');
-  thumbnailCanvas.width = THUMBNAIL_SIZE;
-  thumbnailCanvas.height = THUMBNAIL_SIZE;
-  const tCtx = thumbnailCanvas.getContext('2d');
-  if (!tCtx) throw new Error('Canvas 2D context unavailable.');
-  tCtx.drawImage(studioCanvas, 0, 0, THUMBNAIL_SIZE, THUMBNAIL_SIZE);
-  const thumbnailBlob = await compressCanvasToWebP(thumbnailCanvas, 0.82);
-
-  return {
-    originalBlob,
-    cutoutBlob,
-    thumbnailBlob,
-    extractedColors,
-    usedBackgroundRemoval,
   };
 }

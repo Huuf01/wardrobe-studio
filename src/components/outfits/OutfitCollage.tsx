@@ -31,6 +31,21 @@ function CollageLayer({
     ? `inset(${layer.clipInset[0]}% ${layer.clipInset[1]}% ${layer.clipInset[2]}% ${layer.clipInset[3]}%)`
     : undefined;
 
+  // Align single centered garments (not split left/right multi-top layers) along their
+  // true horizontal center-of-mass so tops sit dead-center above trousers.
+  const canCentroidAlign =
+    cutout?.isTransparent &&
+    !layer.clipInset &&
+    (layer.slot === 'outerwear' ||
+      layer.slot === 'mid_layers' ||
+      layer.slot === 'base_top' ||
+      layer.slot === 'bottom' ||
+      layer.slot === 'dress' ||
+      layer.slot === 'shoes');
+  const shiftPct = canCentroidAlign
+    ? Math.max(-12, Math.min(12, (0.5 - cutout.centroidX) * 100))
+    : 0;
+
   return (
     <div
       style={{
@@ -50,10 +65,11 @@ function CollageLayer({
             src={cutout.url}
             alt={layer.garment.name}
             draggable={false}
+            style={shiftPct !== 0 ? { transform: `translateX(${shiftPct.toFixed(2)}%)` } : undefined}
             className={`w-full h-full object-contain ${
               size === 'sm'
-                ? 'drop-shadow-[0_2px_4px_rgba(37,35,30,0.10)]'
-                : 'drop-shadow-[0_4px_10px_rgba(37,35,30,0.12)]'
+                ? 'drop-shadow-[0_2px_4px_rgba(37,35,30,0.08)]'
+                : 'drop-shadow-[0_4px_8px_rgba(37,35,30,0.09)]'
             }`}
           />
         ) : (

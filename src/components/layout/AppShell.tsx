@@ -80,7 +80,7 @@ export function AppShell({
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF7F2] text-[#25231E] flex flex-col md:flex-row">
+    <div className="min-h-screen max-w-full overflow-x-hidden bg-[#FAF7F2] text-[#25231E] flex flex-col md:flex-row">
       {/* Desktop Sidebar */}
       <aside className="hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0 border-r border-[#E3DBD0] bg-[#F5F0E8]/90 backdrop-blur-sm z-40">
         <div className="px-6 pt-7 pb-6">
@@ -148,16 +148,16 @@ export function AppShell({
       </aside>
 
       {/* Main Content Area */}
-      <div className="flex-1 md:pl-64 flex flex-col min-h-screen">
+      <div className="flex-1 min-w-0 max-w-full md:pl-64 flex flex-col min-h-screen">
         {/* Top Bar */}
-        <header className="sticky top-0 z-40 h-16 bg-[#FAF7F2]/92 backdrop-blur-md border-b border-[#E3DBD0] px-4 md:px-8 flex items-center justify-between gap-2 sm:gap-3">
-          <div className="flex items-center gap-2 md:hidden min-w-0 shrink-0">
+        <header className="sticky top-0 z-40 h-14 sm:h-16 w-full max-w-full bg-[#FAF7F2]/92 backdrop-blur-md border-b border-[#E3DBD0] px-3 sm:px-4 md:px-8 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 md:hidden min-w-0 shrink">
             <div className="w-7 h-7 rounded-full bg-[#5F6857] flex items-center justify-center text-[#FAF7F2] shrink-0">
               <Shirt className="w-3.5 h-3.5" />
             </div>
-            <span className="font-editorial text-lg sm:text-xl font-semibold whitespace-nowrap">
-              <span className="sr-only">Wardrobe Studio</span>
-              <span aria-hidden="true">Wardrobe Studio</span>
+            <span className="font-editorial text-lg sm:text-xl font-semibold whitespace-nowrap truncate">
+              <span className="sm:hidden">Wardrobe</span>
+              <span className="hidden sm:inline">Wardrobe Studio</span>
             </span>
           </div>
 
@@ -240,7 +240,7 @@ export function AppShell({
                     ? 'Resume AI auto-tagging & flat-lay'
                     : 'Pause AI calls to avoid API usage'
               }
-              className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-medium border whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+              className={`hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                 aiActive
                   ? 'bg-[#E9EAE2] border-[#C9CEC0] text-[#464F3E] hover:bg-[#DFE2D6]'
                   : hasConfiguredKey && settings.aiPaused
@@ -279,7 +279,7 @@ export function AppShell({
         </header>
 
         {/* Scrollable Content */}
-        <main className="flex-1 px-4 md:px-8 py-6 pb-24 md:pb-10 max-w-7xl w-full mx-auto">
+        <main className="flex-1 min-w-0 px-3.5 sm:px-4 md:px-8 py-4 sm:py-6 pb-24 md:pb-10 max-w-7xl w-full mx-auto">
           {children}
         </main>
       </div>
@@ -287,9 +287,9 @@ export function AppShell({
       {/* Mobile Bottom Tab Navigation */}
       <nav
         aria-label="Mobile navigation"
-        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#FAF7F2]/95 backdrop-blur-md border-t border-[#E3DBD0] px-1 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
+        className="md:hidden fixed bottom-0 inset-x-0 w-full max-w-full overflow-hidden z-40 bg-[#FAF7F2]/95 backdrop-blur-md border-t border-[#E3DBD0] px-0.5 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
       >
-        <div className="grid grid-cols-6 gap-0.5">
+        <div className="grid grid-cols-6 gap-0.5 w-full">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
@@ -298,12 +298,12 @@ export function AppShell({
                 key={item.id}
                 onClick={() => onTabChange(item.id)}
                 aria-current={active ? 'page' : undefined}
-                className={`flex flex-col items-center justify-center py-1.5 rounded-xl text-[10px] font-medium transition-colors ${
+                className={`min-w-0 flex flex-col items-center justify-center py-1.5 rounded-xl text-[10px] font-medium transition-colors ${
                   active ? 'text-[#464F3E] bg-[#E9EAE2]' : 'text-[#5E584F]'
                 }`}
               >
-                <Icon className="w-4 h-4 mb-0.5" strokeWidth={active ? 2.1 : 1.75} />
-                <span>{item.shortLabel}</span>
+                <Icon className="w-4 h-4 mb-0.5 shrink-0" strokeWidth={active ? 2.1 : 1.75} />
+                <span className="truncate max-w-full">{item.shortLabel}</span>
               </button>
             );
           })}

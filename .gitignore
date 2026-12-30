@@ -10,6 +10,7 @@ dist-ssr/
 .env
 .env.*
 !.env.example
+client_secret_*.json
 
 # Personal pilot wardrobe photos (never commit or publish)
 Images/

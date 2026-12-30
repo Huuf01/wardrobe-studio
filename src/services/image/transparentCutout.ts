@@ -11,6 +11,7 @@ export interface TransparentCutoutResult {
   bbox: { x: number; y: number; width: number; height: number };
   centerBgRatio: number;
   totalBgRatio: number;
+  centroidX: number;
 }
 
 export interface CachedCutout {
@@ -19,6 +20,7 @@ export interface CachedCutout {
   isTransparent: boolean;
   width: number;
   height: number;
+  centroidX: number;
 }
 
 function medianChannel(values: number[]): number {
@@ -46,7 +48,7 @@ export function stripStudioBackgroundToTransparent(
   const total = width * height;
   const fullBox = { x: 0, y: 0, width, height };
   if (total === 0) {
-    return { ok: false, bbox: fullBox, centerBgRatio: 0, totalBgRatio: 0 };
+    return { ok: false, bbox: fullBox, centerBgRatio: 0, totalBgRatio: 0, centroidX: 0.5 };
   }
 
   const sampleR: number[] = [];
@@ -90,11 +92,13 @@ export function stripStudioBackgroundToTransparent(
 
   // If the image already has transparent corners, compute its tight bounding box directly
   if (sampleR.length === 0 && transparentCorners > 0) {
+    const bbox = computeTightAlphaBBox(data, width, height, 2);
     return {
       ok: true,
-      bbox: computeTightAlphaBBox(data, width, height, 2),
+      bbox,
       centerBgRatio: 0,
       totalBgRatio: 0,
+      centroidX: computeCentroidX(data, width, bbox),
     };
   }
 
@@ -213,7 +217,121 @@ export function stripStudioBackgroundToTransparent(
 
   // Abort non-destructively on busy/bleeding real-world backgrounds or virtually empty frames
   if ((checkCenter && centerBgRatio > 0.15) || totalBgRatio > 0.85 || totalBgRatio < 0.04) {
-    return { ok: false, bbox: fullBox, centerBgRatio, totalBgRatio };
+    return { ok: false, bbox: fullBox, centerBgRatio, totalBgRatio, centroidX: 0.5 };
+  }
+
+  // Strip pale neutral cast-shadow halos connected to the background (e.g. soft studio
+  // drop shadows right beside AI Flat-Lay garments) without eating into colored fabric.
+  const refLum = 0.299 * refR + 0.587 * refG + 0.114 * refB;
+  const shadowFloor = Math.max(150, refLum - 52);
+  let sHead = 0;
+  let sTail = tail;
+  while (sHead < sTail) {
+    const q = queue[sHead++];
+    const qIdx = q * 4;
+    const qLum = 0.299 * data[qIdx] + 0.587 * data[qIdx + 1] + 0.114 * data[qIdx + 2];
+    const x = q % width;
+    const y = (q - x) / width;
+
+    const tryShadow = (nx: number, ny: number) => {
+      if (nx < 0 || ny < 0 || nx >= width || ny >= height) return;
+      const np = ny * width + nx;
+      if (isBg[np]) return;
+      const nIdx = np * 4;
+      const r = data[nIdx];
+      const g = data[nIdx + 1];
+      const b = data[nIdx + 2];
+      const sat = Math.max(r, g, b) - Math.min(r, g, b);
+      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+      // Only peel neutral pale shadows that are strictly lighter than shadowFloor,
+      // stay neutral (low chroma), and transition gradually from adjacent background/shadow.
+      if (
+        sat <= 16 &&
+        lum >= shadowFloor &&
+        lum <= refLum + 10 &&
+        Math.abs(lum - qLum) <= 34 &&
+        matchesTint(r, g, b)
+      ) {
+        isBg[np] = 1;
+        queue[sTail++] = np;
+      }
+    };
+    tryShadow(x + 1, y);
+    tryShadow(x - 1, y);
+    tryShadow(x, y + 1);
+    tryShadow(x, y - 1);
+  }
+
+  // Re-check center bleed after shadow pass; fall back cleanly if a light garment was penetrated
+  if (checkCenter) {
+    const x0 = Math.floor(width * 0.38);
+    const x1 = Math.ceil(width * 0.62);
+    const y0 = Math.floor(height * 0.38);
+    const y1 = Math.ceil(height * 0.62);
+    let centerTotal = 0;
+    let centerBg = 0;
+    for (let y = y0; y < y1; y++) {
+      for (let x = x0; x < x1; x++) {
+        centerTotal += 1;
+        if (isBg[y * width + x]) centerBg += 1;
+      }
+    }
+    const postCenterBgRatio = centerTotal > 0 ? centerBg / centerTotal : 0;
+    if (postCenterBgRatio > 0.2) {
+      return { ok: false, bbox: fullBox, centerBgRatio: postCenterBgRatio, totalBgRatio: sTail / total, centroidX: 0.5 };
+    }
+  }
+
+  // Remove tiny disconnected foreground islands (e.g. stray AI shadow streaks or dust specks)
+  // while keeping valid paired items such as left + right shoes (>= 8% of largest component).
+  const compId = new Int32Array(total);
+  const compSizes: number[] = [0];
+  const compQueue = new Int32Array(total);
+  let nextComp = 1;
+  let maxCompSize = 0;
+  let totalFg = 0;
+
+  for (let start = 0; start < total; start++) {
+    if (isBg[start] || compId[start] !== 0) continue;
+    const id = nextComp++;
+    let cHead = 0;
+    let cTail = 0;
+    compId[start] = id;
+    compQueue[cTail++] = start;
+    while (cHead < cTail) {
+      const p = compQueue[cHead++];
+      const x = p % width;
+      const y = (p - x) / width;
+      if (x > 0 && !isBg[p - 1] && compId[p - 1] === 0) {
+        compId[p - 1] = id;
+        compQueue[cTail++] = p - 1;
+      }
+      if (x < width - 1 && !isBg[p + 1] && compId[p + 1] === 0) {
+        compId[p + 1] = id;
+        compQueue[cTail++] = p + 1;
+      }
+      if (y > 0 && !isBg[p - width] && compId[p - width] === 0) {
+        compId[p - width] = id;
+        compQueue[cTail++] = p - width;
+      }
+      if (y < height - 1 && !isBg[p + width] && compId[p + width] === 0) {
+        compId[p + width] = id;
+        compQueue[cTail++] = p + width;
+      }
+    }
+    compSizes.push(cTail);
+    totalFg += cTail;
+    if (cTail > maxCompSize) maxCompSize = cTail;
+  }
+
+  if (maxCompSize > 0 && compSizes.length > 2) {
+    const minKeep = Math.max(Math.floor(maxCompSize * 0.08), Math.floor(totalFg * 0.015));
+    for (let p = 0; p < total; p++) {
+      const id = compId[p];
+      if (id > 0 && compSizes[id] < minKeep) {
+        isBg[p] = 1;
+      }
+    }
   }
 
   // 2-pass anti-aliased boundary distance marking
@@ -257,12 +375,36 @@ export function stripStudioBackgroundToTransparent(
     }
   }
 
+  const bbox = computeTightAlphaBBox(data, width, height, 2);
   return {
     ok: true,
-    bbox: computeTightAlphaBBox(data, width, height, 2),
+    bbox,
     centerBgRatio,
     totalBgRatio,
+    centroidX: computeCentroidX(data, width, bbox),
   };
+}
+
+function computeCentroidX(
+  data: Uint8ClampedArray,
+  width: number,
+  bbox: { x: number; y: number; width: number; height: number },
+): number {
+  let sumX = 0;
+  let weight = 0;
+  const xEnd = bbox.x + bbox.width;
+  const yEnd = bbox.y + bbox.height;
+  for (let y = bbox.y; y < yEnd; y++) {
+    for (let x = bbox.x; x < xEnd; x++) {
+      const a = data[(y * width + x) * 4 + 3];
+      if (a > 20) {
+        sumX += (x - bbox.x + 0.5) * a;
+        weight += a;
+      }
+    }
+  }
+  if (weight === 0 || bbox.width <= 0) return 0.5;
+  return sumX / weight / bbox.width;
 }
 
 function computeTightAlphaBBox(
@@ -309,7 +451,7 @@ const cutoutCache = new Map<string, CachedCutout>();
 const inFlightCache = new Map<string, Promise<CachedCutout>>();
 
 export function getCutoutCacheKey(item: GarmentItem): string {
-  return `${item.id}:${item.updatedAt}:${item.imageMode}`;
+  return `v2:${item.id}:${item.updatedAt}:${item.imageMode}`;
 }
 
 function cacheGet(key: string): CachedCutout | undefined {
@@ -369,6 +511,7 @@ export async function getTransparentCutout(item: GarmentItem): Promise<CachedCut
         isTransparent: false,
         width: img.naturalWidth,
         height: img.naturalHeight,
+        centroidX: 0.5,
       };
       cacheSet(key, fallback);
       return fallback;
@@ -385,6 +528,7 @@ export async function getTransparentCutout(item: GarmentItem): Promise<CachedCut
         isTransparent: false,
         width: w,
         height: h,
+        centroidX: 0.5,
       };
       cacheSet(key, fallback);
       return fallback;
@@ -403,6 +547,7 @@ export async function getTransparentCutout(item: GarmentItem): Promise<CachedCut
         isTransparent: false,
         width: w,
         height: h,
+        centroidX: 0.5,
       };
       cacheSet(key, fallback);
       return fallback;
@@ -422,6 +567,7 @@ export async function getTransparentCutout(item: GarmentItem): Promise<CachedCut
       isTransparent: true,
       width,
       height,
+      centroidX: result.centroidX,
     };
     cacheSet(key, entry);
     return entry;

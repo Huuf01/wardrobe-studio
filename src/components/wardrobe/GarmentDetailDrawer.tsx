@@ -4,13 +4,7 @@ import {
   Trash2,
   Sparkles,
   Loader2,
-  Archive,
-  RotateCcw,
   RotateCw,
-  Scissors,
-  Copy,
-  Upload,
-  Check,
   Plus,
 } from 'lucide-react';
 import {
@@ -45,11 +39,8 @@ import {
   getActiveImageEditProvider,
   getActiveVisionProvider,
 } from '../../services/ai';
-import { buildFlatLayPrompt } from '../../services/ai/prompts';
 import {
   makeThumbnailBlob,
-  normalizeUploadedFlatLay,
-  processGarmentOffline,
   rotateBlob90,
 } from '../../services/image/studioCanvas';
 import {
@@ -90,12 +81,10 @@ export function GarmentDetailDrawer({
   const [originalBlob, setOriginalBlob] = useState<Blob>(item.originalBlob);
   const [cutoutBlob, setCutoutBlob] = useState<Blob | undefined>(item.cutoutBlob);
   const [aiFlatlayBlob, setAiFlatlayBlob] = useState<Blob | undefined>(item.aiFlatlayBlob);
-  const [copiedPrompt, setCopiedPrompt] = useState(false);
   const [paletteAddedMsg, setPaletteAddedMsg] = useState<string | null>(null);
   const [busyMsg, setBusyMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const flatLayInputRef = useRef<HTMLInputElement>(null);
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
   useDialogA11y({ open: true, onClose, containerRef: dialogRef });
@@ -172,7 +161,7 @@ export function GarmentDetailDrawer({
   };
 
   const handleRotate90 = async () => {
-    setBusyMsg('Rotating 90°…');
+    setBusyMsg('Rotating…');
     setErrorMsg(null);
     try {
       const nextOrig = await rotateBlob90(originalBlob);
@@ -185,46 +174,6 @@ export function GarmentDetailDrawer({
       setErrorMsg(err instanceof Error ? err.message : 'Rotate failed.');
     } finally {
       setBusyMsg(null);
-    }
-  };
-
-  const handleRerunCutout = async () => {
-    setBusyMsg('Re-running smart cutout…');
-    setErrorMsg(null);
-    try {
-      const res = await processGarmentOffline(originalBlob, (msg) => setBusyMsg(msg));
-      setCutoutBlob(res.cutoutBlob);
-      setImageMode('offline_cutout');
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Smart cutout failed.');
-    } finally {
-      setBusyMsg(null);
-    }
-  };
-
-  const handleUploadFlatLay = async (file: File | undefined) => {
-    if (!file || !file.type.startsWith('image/')) return;
-    setBusyMsg('Saving flat-lay image…');
-    setErrorMsg(null);
-    try {
-      const normalized = await normalizeUploadedFlatLay(file);
-      setAiFlatlayBlob(normalized);
-      setImageMode('ai_flatlay');
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Could not import flat-lay image.');
-    } finally {
-      setBusyMsg(null);
-    }
-  };
-
-  const handleCopyPrompt = async () => {
-    const prompt = buildFlatLayPrompt(category);
-    try {
-      await navigator.clipboard.writeText(prompt);
-      setCopiedPrompt(true);
-      setTimeout(() => setCopiedPrompt(false), 2000);
-    } catch {
-      setErrorMsg('Could not access clipboard.');
     }
   };
 
@@ -338,19 +287,11 @@ export function GarmentDetailDrawer({
         <div className="flex-1 overflow-y-auto p-5 space-y-5">
           {/* Studio Preview with Automatic Before/After Slider */}
           <div className="space-y-2.5">
-            {(aiFlatlayBlob || cutoutBlob) && !busyMsg ? (
+            {aiFlatlayBlob && !busyMsg ? (
               <BeforeAfterSlider
                 originalBlob={originalBlob}
-                cleanedBlob={
-                  imageMode === 'ai_flatlay' && aiFlatlayBlob
-                    ? aiFlatlayBlob
-                    : cutoutBlob ?? aiFlatlayBlob!
-                }
-                cleanedLabel={
-                  imageMode === 'ai_flatlay' && aiFlatlayBlob
-                    ? 'AI Flat-Lay'
-                    : 'Cleaned Cutout'
-                }
+                cleanedBlob={aiFlatlayBlob}
+                cleanedLabel="Cleaned"
                 alt={name}
               />
             ) : (
@@ -371,39 +312,11 @@ export function GarmentDetailDrawer({
               </div>
             )}
 
-            {(aiFlatlayBlob || cutoutBlob) && (
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setImageMode(aiFlatlayBlob ? 'ai_flatlay' : 'offline_cutout')}
-                  className={`py-2 px-4 text-xs font-medium rounded-full cursor-pointer transition-colors ${
-                    imageMode !== 'original'
-                      ? 'bg-[#5F6857] text-[#FAF7F2]'
-                      : 'bg-[#E9EAE2] text-[#464F3E] border border-[#CFD4C6]'
-                  }`}
-                >
-                  Use cleaned image
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setImageMode('original')}
-                  className={`py-2 px-4 text-xs font-medium rounded-full cursor-pointer transition-colors ${
-                    imageMode === 'original'
-                      ? 'bg-[#25231E] text-[#FAF7F2]'
-                      : 'btn-parchment'
-                  }`}
-                >
-                  Keep original
-                </button>
-              </div>
-            )}
-
-            <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-[#EFECE6] border border-[#E5E0D7]">
+            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#EFECE6] border border-[#E5E0D7]">
               {(
                 [
                   { id: 'original', label: 'Original', enabled: true },
-                  { id: 'offline_cutout', label: 'Offline Cutout', enabled: Boolean(cutoutBlob) },
-                  { id: 'ai_flatlay', label: 'AI Flat-Lay', enabled: Boolean(aiFlatlayBlob) },
+                  { id: 'ai_flatlay', label: 'Cleaned', enabled: Boolean(aiFlatlayBlob) },
                 ] as const
               ).map((m) => (
                 <button
@@ -411,7 +324,7 @@ export function GarmentDetailDrawer({
                   disabled={!m.enabled}
                   onClick={() => setImageMode(m.id)}
                   className={`py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer disabled:opacity-40 ${
-                    imageMode === m.id
+                    imageMode === m.id || (m.id === 'original' && imageMode !== 'ai_flatlay')
                       ? 'bg-white text-[#1F1D1A] shadow-xs'
                       : 'text-[#686259] hover:text-[#1F1D1A]'
                   }`}
@@ -428,51 +341,7 @@ export function GarmentDetailDrawer({
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-[#DED8CE] text-xs font-medium hover:bg-[#F5F2EC] cursor-pointer"
               >
                 <RotateCw className="w-3.5 h-3.5" />
-                Rotate 90°
-              </button>
-              <button
-                onClick={() => void handleRerunCutout()}
-                disabled={Boolean(busyMsg)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-[#DED8CE] text-xs font-medium hover:bg-[#F5F2EC] cursor-pointer"
-              >
-                <Scissors className="w-3.5 h-3.5" />
-                Re-run Smart Cutout
-              </button>
-              <button
-                onClick={() => void handleCopyPrompt()}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-[#DED8CE] text-xs font-medium hover:bg-[#F5F2EC] cursor-pointer"
-                title="Copy the exact flat-lay prompt to paste into ChatGPT Plus or Gemini web"
-              >
-                {copiedPrompt ? (
-                  <>
-                    <Check className="w-3.5 h-3.5 text-[#34502A]" />
-                    Prompt Copied
-                  </>
-                ) : (
-                  <>
-                    <Copy className="w-3.5 h-3.5" />
-                    Copy Flat-Lay Prompt
-                  </>
-                )}
-              </button>
-              <input
-                ref={flatLayInputRef}
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={(e) => {
-                  void handleUploadFlatLay(e.target.files?.[0]);
-                  e.target.value = '';
-                }}
-              />
-              <button
-                onClick={() => flatLayInputRef.current?.click()}
-                disabled={Boolean(busyMsg)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-[#DED8CE] text-xs font-medium hover:bg-[#F5F2EC] cursor-pointer"
-                title="Import a flat-lay image generated manually in ChatGPT Plus or Gemini web"
-              >
-                <Upload className="w-3.5 h-3.5" />
-                Upload Flat-Lay
+                Rotate
               </button>
               {activeVision && (
                 <button
@@ -481,7 +350,7 @@ export function GarmentDetailDrawer({
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-[#DED8CE] text-xs font-medium hover:bg-[#F5F2EC] cursor-pointer"
                 >
                   <Sparkles className="w-3.5 h-3.5 text-[#8B6F4E]" />
-                  AI Auto-Tag
+                  Auto-Tag
                 </button>
               )}
               {activeImageEdit && (
@@ -491,29 +360,9 @@ export function GarmentDetailDrawer({
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-[#DED8CE] text-xs font-medium hover:bg-[#F5F2EC] cursor-pointer"
                 >
                   <Sparkles className="w-3.5 h-3.5 text-[#8B6F4E]" />
-                  {aiFlatlayBlob ? 'Regenerate Flat-Lay' : 'Generate AI Flat-Lay'}
+                  Clean Photo
                 </button>
               )}
-              <button
-                onClick={() => setIsActive((v) => !v)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium cursor-pointer ml-auto ${
-                  isActive
-                    ? 'bg-white border-[#DED8CE] text-[#554F47] hover:bg-[#F5F2EC]'
-                    : 'bg-[#EEF3EC] border-[#C9D8C3] text-[#34502A]'
-                }`}
-              >
-                {isActive ? (
-                  <>
-                    <Archive className="w-3.5 h-3.5" />
-                    Mark Inactive
-                  </>
-                ) : (
-                  <>
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    Mark Active
-                  </>
-                )}
-              </button>
             </div>
 
             {errorMsg && (
@@ -861,10 +710,10 @@ export function GarmentDetailDrawer({
           <button
             onClick={() => void handleSave()}
             disabled={saving}
-            className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-[#1F1D1A] text-[#FAF9F6] text-sm font-medium hover:bg-[#34312C] disabled:opacity-50 cursor-pointer"
+            className="inline-flex items-center gap-2 px-5 py-2 rounded-full btn-sage text-sm font-medium disabled:opacity-50 cursor-pointer"
           >
             {saving && <Loader2 className="w-4 h-4 animate-spin" />}
-            Save Changes
+            Save
           </button>
         </div>
       </div>

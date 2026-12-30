@@ -74,7 +74,7 @@ describe('OutfitSuggestionsView', () => {
     );
 
     expect(screen.queryByRole('button', { name: /Enhance with AI Stylist/i })).toBeNull();
-    expect(screen.getByRole('button', { name: /Train My Style/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Train$/i })).toBeTruthy();
     expect(screen.getByRole('button', { name: /Shuffle/i })).toBeTruthy();
   });
 

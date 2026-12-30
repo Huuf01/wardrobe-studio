@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Plus, Search, SlidersHorizontal, Shirt, Archive } from 'lucide-react';
+import { Plus, Search, SlidersHorizontal, Shirt, X } from 'lucide-react';
 import {
   CATEGORY_LIST,
   CATEGORY_MAP,
@@ -52,9 +52,7 @@ function GarmentCard({
   return (
     <button
       onClick={onClick}
-      className={`group text-left rounded-2xl border border-[#EAE4DA] overflow-hidden studio-card-shadow hover:border-[#CBC2B3] transition-all cursor-pointer flex flex-col ${
-        item.isActive ? 'bg-white' : 'bg-[#F5F2EC]'
-      }`}
+      className="group text-left rounded-2xl border border-[#EAE4DA] overflow-hidden studio-card-shadow hover:border-[#CBC2B3] transition-all cursor-pointer flex flex-col bg-white"
     >
       <div className="relative aspect-square bg-[#F2ECE3] overflow-hidden">
         {thumbUrl ? (
@@ -67,16 +65,6 @@ function GarmentCard({
         ) : (
           <div className="w-full h-full flex items-center justify-center text-[#B8B0A3]">
             <Shirt className="w-10 h-10" strokeWidth={1.25} />
-          </div>
-        )}
-
-        {/* Top-left Status badge */}
-        {!item.isActive && (
-          <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5">
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-[#1F1D1A]/80 text-[#FAF9F6] backdrop-blur-xs">
-              <Archive className="w-2.5 h-2.5" />
-              Inactive
-            </span>
           </div>
         )}
 
@@ -114,20 +102,18 @@ export function WardrobeGrid({
   onSelectGarment,
   onOpenAdd,
 }: WardrobeGridProps) {
-  const [statusFilter, setStatusFilter] = useState<'active' | 'inactive' | 'all'>('active');
   const [categoryFilter, setCategoryFilter] = useState<ClothingCategory | 'all'>('all');
   const [seasonFilter, setSeasonFilter] = useState<Season | 'all'>('all');
   const [fitFilter, setFitFilter] = useState<VolumeFit | 'all'>('all');
   const [textureFilter, setTextureFilter] = useState<FabricTexture | 'all'>('all');
   const [paletteFilter, setPaletteFilter] = useState<PaletteMatchTier | 'all'>('all');
   const [search, setSearch] = useState('');
+  const [showSearch, setShowSearch] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return garments.filter((item) => {
-      if (statusFilter === 'active' && !item.isActive) return false;
-      if (statusFilter === 'inactive' && item.isActive) return false;
       if (categoryFilter !== 'all' && item.category !== categoryFilter) return false;
       if (seasonFilter !== 'all' && !item.seasons.includes(seasonFilter)) return false;
       if (fitFilter !== 'all' && item.volumeFit !== fitFilter) return false;
@@ -153,7 +139,6 @@ export function WardrobeGrid({
     });
   }, [
     garments,
-    statusFilter,
     categoryFilter,
     seasonFilter,
     fitFilter,
@@ -163,18 +148,13 @@ export function WardrobeGrid({
     colorProfile,
   ]);
 
-  const activeCount = garments.filter((g) => g.isActive).length;
-  const inactiveCount = garments.length - activeCount;
-
   const categoryCounts = useMemo(() => {
     const counts = new Map<ClothingCategory, number>();
     for (const g of garments) {
-      if (statusFilter === 'active' && !g.isActive) continue;
-      if (statusFilter === 'inactive' && g.isActive) continue;
       counts.set(g.category, (counts.get(g.category) ?? 0) + 1);
     }
     return counts;
-  }, [garments, statusFilter]);
+  }, [garments]);
 
   const extraFilterCount = [
     seasonFilter !== 'all',
@@ -218,67 +198,76 @@ export function WardrobeGrid({
   }
 
   return (
-    <div className="max-w-5xl mx-auto space-y-5">
-      {/* Header Row */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <h2 className="font-editorial text-3xl md:text-4xl font-semibold leading-none">
-            Wardrobe
-          </h2>
-        </div>
-
-        {/* Status Segmented Toggle */}
-        <div className="inline-flex p-1 rounded-xl bg-[#EFECE6] border border-[#E5E0D7] self-start sm:self-auto">
-          {(
-            [
-              { id: 'active', label: `Active (${activeCount})` },
-              { id: 'inactive', label: `Inactive (${inactiveCount})` },
-              { id: 'all', label: `All (${garments.length})` },
-            ] as const
-          ).map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setStatusFilter(tab.id)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
-                statusFilter === tab.id
-                  ? 'bg-white text-[#1F1D1A] shadow-xs'
-                  : 'text-[#686259] hover:text-[#1F1D1A]'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+    <div className="max-w-5xl mx-auto space-y-3.5">
+      {/* Compact Header Row: Title + Search & Filter Icons */}
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="font-editorial text-3xl md:text-4xl font-semibold leading-none">
+          Wardrobe
+        </h2>
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              if (showSearch && search) setSearch('');
+              setShowSearch((v) => !v);
+            }}
+            aria-label="Search wardrobe"
+            aria-expanded={showSearch}
+            className={`w-9 h-9 rounded-full border flex items-center justify-center transition-colors cursor-pointer ${
+              showSearch || search
+                ? 'bg-[#25231E] text-[#FAF7F2] border-[#25231E]'
+                : 'bg-white text-[#554F47] border-[#E3DBD0] hover:bg-[#F5F2EC]'
+            }`}
+          >
+            <Search className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowFilters((v) => !v)}
+            aria-label={`Filters${extraFilterCount > 0 ? ` (${extraFilterCount} active)` : ''}`}
+            aria-expanded={showFilters}
+            className={`relative w-9 h-9 rounded-full border flex items-center justify-center transition-colors cursor-pointer ${
+              showFilters || extraFilterCount > 0
+                ? 'bg-[#25231E] text-[#FAF7F2] border-[#25231E]'
+                : 'bg-white text-[#554F47] border-[#E3DBD0] hover:bg-[#F5F2EC]'
+            }`}
+          >
+            <SlidersHorizontal className="w-4 h-4" />
+            {extraFilterCount > 0 && (
+              <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#A85332] border border-[#FAF7F2]" />
+            )}
+          </button>
         </div>
       </div>
 
-      {/* Search + Filter Trigger */}
-      <div className="flex flex-col sm:flex-row gap-2.5">
-        <div className="relative flex-1">
+      {/* Expandable Inline Search */}
+      {(showSearch || search) && (
+        <div className="relative">
           <Search className="w-4 h-4 text-[#5E584F] absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
+            autoFocus={showSearch}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             aria-label="Search wardrobe"
-            placeholder="Search wardrobe…"
-            className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white border border-[#E5E0D7] text-sm focus:border-[#1F1D1A] focus-visible:ring-2 focus-visible:ring-[#25231E]"
+            placeholder="Search…"
+            className="w-full pl-10 pr-10 py-2 rounded-full bg-white border border-[#E3DBD0] text-sm focus:border-[#25231E] focus-visible:ring-2 focus-visible:ring-[#25231E]"
           />
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch('')}
+              aria-label="Clear search"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full flex items-center justify-center text-[#5E584F] hover:bg-[#EFE9DF] cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
-        <button
-          onClick={() => setShowFilters((v) => !v)}
-          className={`inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border text-sm font-medium transition-colors cursor-pointer ${
-            showFilters || extraFilterCount > 0
-              ? 'bg-[#1F1D1A] text-[#FAF9F6] border-[#1F1D1A]'
-              : 'bg-white text-[#3E3A34] border-[#E5E0D7] hover:bg-[#F5F2EC]'
-          }`}
-        >
-          <SlidersHorizontal className="w-4 h-4" />
-          <span>Filters{extraFilterCount > 0 ? ` (${extraFilterCount})` : ''}</span>
-        </button>
-      </div>
+      )}
 
       {/* Category Chips */}
-      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
         <button
           onClick={() => setCategoryFilter('all')}
           className={`px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap border transition-colors cursor-pointer ${
@@ -287,7 +276,7 @@ export function WardrobeGrid({
               : 'bg-white text-[#5E574D] border-[#E3DBD0] hover:border-[#B4B9AA]'
           }`}
         >
-          All Categories
+          All ({garments.length})
         </button>
         {CATEGORY_LIST.map((cat) => {
           const count = categoryCounts.get(cat.id) ?? 0;

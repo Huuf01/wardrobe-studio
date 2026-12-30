@@ -136,7 +136,6 @@ export function OutfitsHub({
             });
             setSubTab('builder');
           }}
-          onSavedToast={onSavedToast}
         />
       )}
     </div>

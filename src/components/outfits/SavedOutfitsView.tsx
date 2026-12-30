@@ -9,8 +9,6 @@ import {
   type Season,
 } from '../../types/wardrobe';
 import { deleteOutfit } from '../../db/database';
-import { exportLookbookPng } from '../../services/styling/lookbookExport';
-import { triggerDownload } from '../../services/backup/zipBackup';
 import { OutfitCollage } from './OutfitCollage';
 import { OutfitDetailDrawer } from './OutfitDetailDrawer';
 
@@ -18,14 +16,12 @@ interface SavedOutfitsViewProps {
   outfits: Outfit[];
   garments: GarmentItem[];
   onEditInBuilder: (outfit: Outfit) => void;
-  onSavedToast: (msg: string) => void;
 }
 
 export function SavedOutfitsView({
   outfits,
   garments,
   onEditInBuilder,
-  onSavedToast,
 }: SavedOutfitsViewProps) {
   const [seasonFilter, setSeasonFilter] = useState<Season | 'all'>('all');
   const [occasionFilter, setOccasionFilter] = useState<Formality | 'all'>('all');
@@ -60,14 +56,6 @@ export function SavedOutfitsView({
         : [],
     [selectedOutfit, garmentById],
   );
-
-  const handleExport = async (outfit: Outfit, items: GarmentItem[]) => {
-    const subtitle = `${outfit.seasons.map((s) => s.charAt(0).toUpperCase() + s.slice(1)).join(' / ')} • ${formatLabel(outfit.occasion, FORMALITY_OPTIONS)}`;
-    const blob = await exportLookbookPng(outfit.name, subtitle, items);
-    const slug = outfit.name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-    triggerDownload(blob, `lookbook-${slug}.png`);
-    onSavedToast(`Exported "${outfit.name}" as PNG.`);
-  };
 
   if (outfits.length === 0) {
     return (
@@ -162,14 +150,13 @@ export function SavedOutfitsView({
             setSelectedOutfitId(null);
             onEditInBuilder(target);
           }}
-          onExportPng={() => void handleExport(selectedOutfit, selectedItems)}
           onDelete={() => {
             if (window.confirm(`Delete saved outfit "${selectedOutfit.name}"?`)) {
               void deleteOutfit(selectedOutfit.id);
               setSelectedOutfitId(null);
             }
           }}
-          builderLabel="Edit in Builder"
+          builderLabel="Edit"
         />
       )}
     </div>

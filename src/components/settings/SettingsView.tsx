@@ -39,7 +39,7 @@ import {
   resetPersonalStyleProfile,
 } from '../../services/styling/storage';
 import { TrainMyStyleModal } from '../outfits/TrainMyStyleModal';
-import { PROVIDER_LIST, hasActiveImageEditProvider, testProviderConnection } from '../../services/ai';
+import { PROVIDER_LIST, testProviderConnection } from '../../services/ai';
 import {
   clearAllWardrobeData,
   formatBytes,
@@ -443,32 +443,6 @@ export function SettingsView({
           </div>
         )}
 
-        {/* Auto-run AI Flat-Lay Toggle (when Gemini or OpenAI image edit is configured) */}
-        {hasActiveImageEditProvider(settings) && (
-          <label className="flex items-start gap-3 p-4 rounded-2xl bg-[#FAF9F6] border border-[#EAE4DA] cursor-pointer">
-            <input
-              type="checkbox"
-              checked={settings.autoFlatLayOnUpload}
-              onChange={(e) =>
-                onUpdateSettings({
-                  ...settings,
-                  autoFlatLayOnUpload: e.target.checked,
-                })
-              }
-              className="mt-1 accent-[#1F1D1A] w-4 h-4 rounded"
-            />
-            <div>
-              <div className="text-xs font-medium text-[#1F1D1A]">
-                Auto-run AI Flat-Lay on upload
-              </div>
-              <p className="text-[11px] text-[#686259] mt-0.5 leading-relaxed">
-                Off by default to prevent accidental quota errors. Gemini &amp; OpenAI image
-                editing require a billed API key (free Gemini keys have limit 0 for image edits).
-                You can still run 1-click &ldquo;Generate AI Flat-Lay&rdquo; on any item.
-              </p>
-            </div>
-          </label>
-        )}
       </section>
 
       {/* Style Preferences */}

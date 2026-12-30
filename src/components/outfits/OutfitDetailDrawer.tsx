@@ -5,7 +5,6 @@ import {
   SlidersHorizontal,
   ThumbsUp,
   ThumbsDown,
-  Download,
   Trash2,
   Shirt,
 } from 'lucide-react';
@@ -42,7 +41,6 @@ export interface OutfitDetailDrawerProps {
   onClose: () => void;
   onSave?: () => void;
   onOpenInBuilder: () => void;
-  onExportPng: () => void;
   onLike?: () => void;
   onDislike?: () => void;
   onDelete?: () => void;
@@ -60,11 +58,10 @@ export function OutfitDetailDrawer({
   onClose,
   onSave,
   onOpenInBuilder,
-  onExportPng,
   onLike,
   onDislike,
   onDelete,
-  builderLabel = 'Open in Builder',
+  builderLabel = 'Edit',
 }: OutfitDetailDrawerProps) {
   const titleId = useId();
   const dialogRef = useRef<HTMLElement>(null);
@@ -193,75 +190,61 @@ export function OutfitDetailDrawer({
           </div>
         </div>
 
-        {/* Sticky Action Footer */}
-        <div className="px-6 py-4 bg-white border-t border-[#E3DBD0] space-y-2.5">
-          <div className="flex flex-wrap gap-2">
-            {onSave && (
-              <button
-                onClick={onSave}
-                className="flex-1 btn-sage inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-medium cursor-pointer"
-              >
-                <Bookmark className="w-3.5 h-3.5" />
-                Save Outfit
-              </button>
-            )}
+        {/* Sticky Action Footer — single crisp row: Save | Edit | Like | Dislike (or Delete) */}
+        <div className="px-5 py-3.5 bg-white border-t border-[#E3DBD0] flex items-center gap-2">
+          {onSave && (
             <button
-              onClick={onOpenInBuilder}
-              className={`${
-                onSave ? 'btn-parchment' : 'flex-1 btn-sage'
-              } inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-medium cursor-pointer`}
+              onClick={onSave}
+              className="flex-1 btn-sage inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-medium cursor-pointer"
             >
-              <SlidersHorizontal className="w-3.5 h-3.5" />
-              {builderLabel}
+              <Bookmark className="w-3.5 h-3.5" />
+              Save
             </button>
-          </div>
+          )}
+          <button
+            onClick={onOpenInBuilder}
+            className={`${
+              onSave ? 'btn-parchment' : 'flex-1 btn-sage'
+            } inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-medium cursor-pointer`}
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5" />
+            {builderLabel}
+          </button>
 
-          <div className="flex items-center gap-2">
+          {onLike && (
             <button
-              onClick={onExportPng}
-              className="btn-parchment inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium cursor-pointer"
+              onClick={onLike}
+              className={`w-9 h-9 rounded-full border flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
+                isLiked
+                  ? 'bg-[#E9EAE2] border-[#C9CEC0] text-[#464F3E]'
+                  : 'bg-white border-[#E3DBD0] text-[#6A6459] hover:text-[#464F3E] hover:bg-[#E9EAE2]'
+              }`}
+              title="Like this outfit"
+              aria-label="Like outfit"
             >
-              <Download className="w-3.5 h-3.5" />
-              Export PNG
+              <ThumbsUp className="w-3.5 h-3.5" />
             </button>
-
-            <div className="flex items-center gap-1 ml-auto">
-              {onLike && (
-                <button
-                  onClick={onLike}
-                  className={`inline-flex items-center gap-1 px-3 py-2 rounded-full border text-xs transition-colors cursor-pointer ${
-                    isLiked
-                      ? 'bg-[#E9EAE2] border-[#C9CEC0] text-[#464F3E]'
-                      : 'bg-white border-[#E3DBD0] text-[#6A6459] hover:text-[#464F3E] hover:bg-[#E9EAE2]'
-                  }`}
-                  title="Like this outfit"
-                  aria-label="Like outfit"
-                >
-                  <ThumbsUp className="w-3.5 h-3.5" />
-                </button>
-              )}
-              {onDislike && (
-                <button
-                  onClick={onDislike}
-                  className="inline-flex items-center gap-1 px-3 py-2 rounded-full border border-[#E3DBD0] bg-white text-xs text-[#6A6459] hover:text-[#9A422B] hover:bg-[#FCF2EE] cursor-pointer"
-                  title="Dislike and hide"
-                  aria-label="Dislike outfit"
-                >
-                  <ThumbsDown className="w-3.5 h-3.5" />
-                </button>
-              )}
-              {onDelete && (
-                <button
-                  onClick={onDelete}
-                  className="inline-flex items-center gap-1 px-3 py-2 rounded-full border border-[#E6CFC6] bg-white text-xs text-[#9A422B] hover:bg-[#FCF2EE] cursor-pointer"
-                  title="Delete saved outfit"
-                  aria-label="Delete outfit"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
-          </div>
+          )}
+          {onDislike && (
+            <button
+              onClick={onDislike}
+              className="w-9 h-9 rounded-full border border-[#E3DBD0] bg-white text-[#6A6459] hover:text-[#9A422B] hover:bg-[#FCF2EE] flex items-center justify-center shrink-0 cursor-pointer"
+              title="Dislike and hide"
+              aria-label="Dislike outfit"
+            >
+              <ThumbsDown className="w-3.5 h-3.5" />
+            </button>
+          )}
+          {onDelete && (
+            <button
+              onClick={onDelete}
+              className="w-9 h-9 rounded-full border border-[#E6CFC6] bg-white text-[#9A422B] hover:bg-[#FCF2EE] flex items-center justify-center shrink-0 cursor-pointer"
+              title="Delete saved outfit"
+              aria-label="Delete outfit"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
       </aside>
     </div>
