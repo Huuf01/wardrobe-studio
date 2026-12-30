@@ -143,7 +143,6 @@ export type StylePreference =
   | 'smart_casual'
   | 'minimalist'
   | 'streetwear_relaxed'
-  | 'hugo_style'
   | 'personal_style';
 
 export interface AISettings {
@@ -390,12 +389,6 @@ export const STYLE_PREFERENCE_OPTIONS: { id: StylePreference; label: string; des
     id: 'streetwear_relaxed',
     label: 'Relaxed / Streetwear',
     description: 'Allows intentionally looser silhouettes anchored by structured layers.',
-  },
-  {
-    id: 'hugo_style',
-    label: 'Hugo Style',
-    description:
-      'High-rise 1/3–2/3 proportions, Third Piece Rule, high-low & Wrong Shoe mix, max 3 colors (60–30–10 & Color Sandwich), leather cohesion, fabric-weight balance, and rich texture contrast.',
   },
   {
     id: 'personal_style',

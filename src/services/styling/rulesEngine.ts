@@ -8,7 +8,7 @@ import {
   type StylePreference,
   type VolumeFit,
 } from '../../types/wardrobe';
-import { evaluatePaletteMatch, hexDistance, hexToRgb, rgbToLab } from '../color/cielab';
+import { evaluatePaletteMatch, hexDistance } from '../color/cielab';
 import {
   scoreOutfitWithPersonalStyle,
   type PersonalStyleProfile,
@@ -53,37 +53,6 @@ const FORMALITY_RANK: Record<Formality, number> = {
   smart_casual: 2,
   formal: 3,
 };
-
-const FABRIC_WEIGHT: Record<FabricTexture, number> = {
-  linen: 1,
-  silk_satin: 1,
-  cotton_jersey: 2,
-  fine_knit: 2,
-  synthetic_tech: 2,
-  other: 2,
-  denim: 3,
-  fleece_sweat: 3,
-  chunky_knit: 4,
-  structured_wool: 4,
-  leather_suede: 4,
-};
-
-function isNeutralHex(hex: string): boolean {
-  const lab = rgbToLab(hexToRgb(hex));
-  return Math.hypot(lab.a, lab.b) < 17;
-}
-
-function countDistinctAccentColors(garments: GarmentItem[]): number {
-  const clusters: string[] = [];
-  for (const g of garments) {
-    const hex = g.colors[0]?.hex;
-    if (!hex || isNeutralHex(hex)) continue;
-    if (!clusters.some((rep) => hexDistance(rep, hex) <= 12)) {
-      clusters.push(hex);
-    }
-  }
-  return clusters.length;
-}
 
 const LOUD_PATTERNS = new Set(['plaid_check', 'floral', 'graphic']);
 
@@ -195,12 +164,10 @@ export function scoreOutfit(
   const relaxedAllowed = stylePreferences.includes('streetwear_relaxed');
   const minimalist = stylePreferences.includes('minimalist');
   const smartCasual = stylePreferences.includes('smart_casual');
-  const hugoStyle = stylePreferences.includes('hugo_style');
   const mainColorCount = countDistinctMainColors(garments);
-  const isMonochrome = garments.length >= 2 && mainColorCount <= 1;
-  let exceedsColorLimit = false;
+  const exceedsColorLimit = false;
 
-  const { l1, l2, l3, dresses, bottoms, shoes, bags, accessories } = pickByLayer(garments);
+  const { l1, l2, l3, dresses, bottoms, shoes } = pickByLayer(garments);
   const reasons: string[] = [];
   const warnings: string[] = [];
   const stylingCues: string[] = [];
@@ -336,39 +303,6 @@ export function scoreOutfit(
     stylingCues.push(`Try cuffing the sleeves once on ${l1[0].name} to keep the silhouette intentional.`);
   }
 
-  if (hugoStyle && bottom) {
-    const isHighRise =
-      bottom.rise === 'high' ||
-      /high[- ]?rise|high[- ]?waist/i.test(`${bottom.name} ${bottom.subcategory}`);
-    if (isHighRise) {
-      proportions += 8;
-      reasons.push("High-rise bottom creates Hugo Style's elongated top-to-bottom proportions.");
-      if (upperMain?.cutLength === 'cropped') {
-        proportions += 5;
-        reasons.push('1/3–2/3 Rule of Thirds: cropped top highlights the high-rise waistline cleanly.');
-      } else if (upperMain?.cutLength === 'long' && l3.length === 0) {
-        proportions -= 10;
-        warnings.push(
-          'Rule of Thirds: a longline top covers your high-rise waist (creating a 50/50 split) — try a cropped/standard top or a clean tuck.',
-        );
-      }
-      if ((l1[0] || l2[0]) && !stylingCues.some((c) => /tuck/i.test(c))) {
-        const topPiece = l1[0] ?? l2[0];
-        stylingCues.push(
-          `Tuck or half-tuck ${topPiece.name} into ${bottom.name} to highlight the high waist.`,
-        );
-      }
-    } else if (bottom.rise === 'low') {
-      proportions -= 10;
-      warnings.push('Hugo Style favors high-rise bottoms to balance top-to-bottom proportions.');
-    } else if ((l1[0] || l2[0]) && !stylingCues.some((c) => /tuck/i.test(c))) {
-      const topPiece = l1[0] ?? l2[0];
-      stylingCues.push(
-        `Tuck ${topPiece.name} into ${bottom.name} to accentuate the waist (high-rise bottoms work best for Hugo Style).`,
-      );
-    }
-  }
-
   proportions = clampScore(proportions);
 
   // --- 2. Texture & Pattern Contrast (25%) ---
@@ -412,40 +346,6 @@ export function scoreOutfit(
     warnings.push('Multiple bold patterns compete for attention — swap one for a solid piece.');
   } else if (loudCount === 1) {
     texture += 4;
-  }
-
-  if (hugoStyle && garments.length >= 2) {
-    if (distinctTextures.size >= 3 || contrastHits >= 2) {
-      texture = Math.max(texture, 96);
-    }
-    if (isMonochrome) {
-      if (distinctTextures.size >= 2 || contrastHits >= 1) {
-        texture += 10;
-        reasons.push(
-          'Monochrome Hugo Style win: contrasting textures add rich depth to a single-color outfit.',
-        );
-      } else {
-        texture -= 24;
-        warnings.push(
-          'Monochrome outfit lacks texture contrast — Hugo Style requires mixing fabrics (e.g. wool, leather, denim, knit) when wearing one color.',
-        );
-      }
-    }
-
-    // Visual fabric weight balance across clothing items
-    const clothingWeights = garments
-      .filter((g) => g.category !== 'shoes' && g.category !== 'bags' && g.category !== 'accessories')
-      .map((g) => FABRIC_WEIGHT[g.texture]);
-    if (clothingWeights.length >= 2) {
-      const spreadW = Math.max(...clothingWeights) - Math.min(...clothingWeights);
-      const hasBridge = clothingWeights.some((w) => w === 2 || w === 3);
-      if (spreadW >= 3 && !hasBridge) {
-        texture -= 10;
-        warnings.push(
-          'Fabric weight mismatch: heavy wool/knit/leather paired directly with airy linen/silk feels visually lopsided.',
-        );
-      }
-    }
   }
 
   texture = clampScore(texture);
@@ -496,84 +396,6 @@ export function scoreOutfit(
     }
   }
 
-  if (hugoStyle) {
-    if (mainColorCount > 3) {
-      exceedsColorLimit = true;
-      palette -= 28;
-      warnings.push(
-        `Hugo Style color rule: ${mainColorCount} main colors detected (max 3). Swap a piece to stay at 3 or fewer main colors.`,
-      );
-    } else if (mainColorCount >= 1 && garments.length >= 2) {
-      palette += 5;
-      reasons.push(`Clean ${mainColorCount}-color palette (within Hugo Style's 3-color limit).`);
-    }
-
-    // 60-30-10 color ratio check inside the 3-color cap
-    const accentCount = countDistinctAccentColors(garments);
-    if (mainColorCount <= 3 && accentCount >= 3) {
-      palette -= 12;
-      warnings.push(
-        '60–30–10 balance: 3 saturated accent colors compete equally — anchor at least 1–2 pieces in core neutrals.',
-      );
-    } else if (mainColorCount >= 2 && mainColorCount <= 3 && accentCount <= 1) {
-      palette += 5;
-      reasons.push('60–30–10 color balance: anchored by neutrals with a disciplined accent.');
-    }
-
-    // Sandwich Method: shoes or bag echoing an upper-layer color across a contrasting bottom
-    const upperColors = [...l1, ...l2, ...l3]
-      .map((g) => g.colors[0]?.hex)
-      .filter((h): h is string => Boolean(h));
-    const bottomHex = bottom?.colors[0]?.hex;
-    const anchorColors = [...shoes, ...bags]
-      .map((g) => g.colors[0]?.hex)
-      .filter((h): h is string => Boolean(h));
-    if (bottomHex && upperColors.length > 0 && anchorColors.length > 0) {
-      const hasSandwich = upperColors.some(
-        (uHex) =>
-          hexDistance(uHex, bottomHex) > 22 &&
-          anchorColors.some((aHex) => hexDistance(uHex, aHex) <= 18),
-      );
-      if (hasSandwich) {
-        palette += 7;
-        reasons.push('Sandwich Method: shoes/bag echo your upper layer across a contrasting bottom.');
-      }
-    }
-
-    // Leather cohesion across shoes, bag, and jacket
-    const leatherItems = garments.filter(
-      (g) => g.texture === 'leather_suede' && Boolean(g.colors[0]?.hex),
-    );
-    if (leatherItems.length >= 2) {
-      let leatherClash = false;
-      for (let i = 0; i < leatherItems.length; i++) {
-        for (let j = i + 1; j < leatherItems.length; j++) {
-          const hexA = leatherItems[i].colors[0].hex;
-          const hexB = leatherItems[j].colors[0].hex;
-          if (hexDistance(hexA, hexB) <= 26) continue;
-          const labA = rgbToLab(hexToRgb(hexA));
-          const labB = rgbToLab(hexToRgb(hexB));
-          const isWarmA = leatherItems[i].colors[0].undertone === 'warm' || labA.b > 8;
-          const isWarmB = leatherItems[j].colors[0].undertone === 'warm' || labB.b > 8;
-          const isBlackCoolA = (labA.L < 22 && Math.hypot(labA.a, labA.b) < 8) || leatherItems[i].colors[0].undertone === 'cool';
-          const isBlackCoolB = (labB.L < 22 && Math.hypot(labB.a, labB.b) < 8) || leatherItems[j].colors[0].undertone === 'cool';
-          if ((isWarmA && isBlackCoolB) || (isWarmB && isBlackCoolA)) {
-            leatherClash = true;
-          }
-        }
-      }
-      if (leatherClash) {
-        palette -= 8;
-        warnings.push(
-          'Leather cohesion: warm and black/cool leather pieces compete — align your leather tone across shoes, bag, and jacket.',
-        );
-      } else {
-        palette += 5;
-        reasons.push('Cohesive leather anchoring across shoes, bag, or jacket.');
-      }
-    }
-  }
-
   palette = clampScore(palette);
 
   // --- 4. Season & Formality Cohesion (15%) ---
@@ -592,74 +414,14 @@ export function scoreOutfit(
 
   const ranks = garments.map((g) => FORMALITY_RANK[g.formality]);
   const spread = Math.max(...ranks) - Math.min(...ranks);
-  const hasLoungewear = garments.some((g) => g.formality === 'loungewear');
-  const hasCasual = garments.some(
-    (g) => g.formality === 'casual' || g.texture === 'denim' || /jeans?/i.test(g.subcategory),
-  );
-  const hasElevated = garments.some(
-    (g) =>
-      g.formality === 'formal' ||
-      (g.formality === 'smart_casual' &&
-        (g.category === 'shoes' ||
-          g.category === 'outerwear' ||
-          /blazer|suit jacket|wool coat|overcoat|dress trousers|loafers|dress shoes|heels/i.test(
-            g.subcategory,
-          ))),
-  );
-  const isWrongShoePair =
-    hugoStyle &&
-    !hasLoungewear &&
-    shoes.length > 0 &&
-    Boolean(bottom) &&
-    (((/jeans?/i.test(bottom!.subcategory) || bottom!.texture === 'denim') &&
-      shoes.some(
-        (sh) =>
-          sh.formality === 'formal' || /loafers|dress shoes|heels/i.test(sh.subcategory),
-      )) ||
-      ((bottom!.formality === 'formal' ||
-        /dress trousers/i.test(bottom!.subcategory) ||
-        (bottom!.texture === 'structured_wool' && bottom!.volumeFit === 'tailored')) &&
-        shoes.some((sh) => /sneakers?/i.test(sh.subcategory))));
-  const isHugoHighLowMix = hugoStyle && !hasLoungewear && hasCasual && hasElevated;
 
-  if (isWrongShoePair) {
-    cohesion += 14;
-    reasons.push(
-      'Wrong Shoe Theory win: intentional high-low footwear contrast elevates the outfit.',
-    );
-  } else if (isHugoHighLowMix) {
-    cohesion += 12;
-    reasons.push(
-      'Hugo Style high-low mix: pairs casual pieces with elevated formal/polished elements.',
-    );
-  } else if (spread >= 3) {
+  if (spread >= 3) {
     cohesion -= 28;
     warnings.push('Strong formality clash (e.g. loungewear mixed with formal tailoring).');
   } else if (spread === 2) {
     cohesion -= smartCasual ? 4 : 12;
   } else if (spread === 0) {
     cohesion += 6;
-  }
-
-  if (hugoStyle) {
-    const hasThirdPiece =
-      l2.length > 0 || l3.length > 0 || bags.length > 0 || accessories.length > 0;
-    if (hasThirdPiece && garments.length >= 3) {
-      cohesion += 6;
-      reasons.push(
-        'Third Piece Rule satisfied: an extra layer or accessory makes the outfit look intentionally styled.',
-      );
-    } else if (
-      !hasThirdPiece &&
-      garments.length >= 2 &&
-      dresses.length === 0 &&
-      targetSeason !== 'summer'
-    ) {
-      cohesion -= 5;
-      stylingCues.push(
-        'Third Piece Rule: add a blazer, knit over the shoulders, coat, belt, or structured bag to elevate this base.',
-      );
-    }
   }
 
   if (smartCasual && getDominantOccasion(garments) === 'smart_casual') {
@@ -686,8 +448,8 @@ export function scoreOutfit(
     texture,
     palette,
     cohesion,
-    reasons: Array.from(new Set(reasons)).slice(0, hugoStyle ? 12 : 3),
-    warnings: Array.from(new Set(warnings)).slice(0, hugoStyle ? 8 : 3),
+    reasons: Array.from(new Set(reasons)).slice(0, 3),
+    warnings: Array.from(new Set(warnings)).slice(0, 3),
     stylingCues: uniqueCues,
     isBaggyOnBaggy,
     exceedsColorLimit,
@@ -754,7 +516,6 @@ export function generateSeasonalSuggestions(
   } = options;
 
   const relaxedAllowed = stylePreferences.includes('streetwear_relaxed');
-  const hugoStyle = stylePreferences.includes('hugo_style');
   const usePersonalStyle =
     stylePreferences.includes('personal_style') && Boolean(personalStyle && personalStyle.totalDecisions > 0);
   const active = garments.filter((g) => g.isActive && g.seasons.includes(season));
@@ -864,8 +625,6 @@ export function generateSeasonalSuggestions(
 
     // Hide baggy-on-baggy from auto-suggestions unless Relaxed/Streetwear OR Personal Style learned it
     if (score.isBaggyOnBaggy && !relaxedAllowed && !ps.allowsBaggyOnBaggy) continue;
-    // Enforce Hugo Style's max 3 main colors rule strictly in auto-suggestions
-    if (hugoStyle && score.exceedsColorLimit) continue;
 
     const noise = seed > 0 ? seededNoise(sig, seed) * 14 : seededNoise(sig, 1) * 2;
     scored.push({

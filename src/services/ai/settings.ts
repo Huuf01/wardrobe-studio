@@ -1,6 +1,9 @@
-import type { AISettings } from '../../types/wardrobe';
+import { STYLE_PREFERENCE_OPTIONS, type AISettings, type StylePreference } from '../../types/wardrobe';
 
 const STORAGE_KEY = 'wardrobe_studio_settings_v1';
+const VALID_STYLE_PREFS = new Set<StylePreference>(
+  STYLE_PREFERENCE_OPTIONS.map((o) => o.id),
+);
 
 export const DEFAULT_MODELS = {
   gemini: 'gemini-3.5-flash-lite',
@@ -53,10 +56,14 @@ export function loadAISettings(): AISettings {
         ...(parsed.apiKeys ?? {}),
       },
       models,
-      stylePreferences:
-        Array.isArray(parsed.stylePreferences) && parsed.stylePreferences.length > 0
-          ? [parsed.stylePreferences[parsed.stylePreferences.length - 1]]
-          : ['classic_balanced'],
+      stylePreferences: (() => {
+        const valid = Array.isArray(parsed.stylePreferences)
+          ? parsed.stylePreferences.filter((p): p is StylePreference =>
+              VALID_STYLE_PREFS.has(p as StylePreference),
+            )
+          : [];
+        return valid.length > 0 ? [valid[valid.length - 1]] : ['classic_balanced'];
+      })(),
     };
   } catch {
     return structuredClone(DEFAULT_AI_SETTINGS);

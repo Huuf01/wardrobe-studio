@@ -21,16 +21,7 @@ function formatStyleGuidelines(
       parts.push(`Learned Personal Style: ${summary.promptLine}.`);
     }
   }
-  if (!stylePreferences.includes('hugo_style')) return parts.join('\n');
-  return `${parts.join('\n')}
-Hugo Style Rules (MUST follow):
-- Pants are preferably high-rise to protect the 1/3–2/3 Rule of Thirds (pair with cropped/standard tops or a clean tuck; avoid untucked longline tops hiding the waistband).
-- Third Piece Rule: go beyond a bare top + bottom + shoes by adding a deliberate L2 layer, L3 coat/jacket, bag, or accessory (especially outside summer).
-- High-low & Two-Way "Wrong Shoe Theory": reward jeans paired with dress shoes/loafers AND tailored trousers paired with clean minimalist sneakers.
-- Strict color cap: max 3 main colors per outfit, balanced via the 60–30–10 ratio (anchored by core neutrals + at most 1 accent color).
-- Sandwich Method: repeat an upper-layer color in the shoes or bag across a contrasting bottom when possible.
-- Leather cohesion: keep leather/suede tones aligned across shoes, bag, and jacket (avoid clashing warm cognac leather with stark black leather).
-- Rich texture mixing & fabric-weight balance: mix fabrics heavily (essential in monochrome looks), while avoiding heavy winter wool/leather directly over wispy summer linen/silk without a bridging layer.`;
+  return parts.join('\n');
 }
 
 function summarizeGarment(g: GarmentItem): string {

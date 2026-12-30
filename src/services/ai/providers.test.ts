@@ -88,7 +88,15 @@ describe('Multi-provider AI adapter', () => {
     );
     const migrated = loadAISettings();
     expect(migrated.models.geminiImage).toBe('gemini-nano-banana-3');
-    expect(migrated.stylePreferences).toEqual(['hugo_style']);
+    expect(migrated.stylePreferences).toEqual(['classic_balanced']);
+
+    localStorage.setItem(
+      'wardrobe_studio_settings_v1',
+      JSON.stringify({
+        stylePreferences: ['hugo_style'],
+      }),
+    );
+    expect(loadAISettings().stylePreferences).toEqual(['classic_balanced']);
     vi.unstubAllGlobals();
   });
 
