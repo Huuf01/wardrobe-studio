@@ -19,7 +19,26 @@ import { MobileInstallBanner } from './components/common/MobileInstallBanner';
 import { WardrobeGrid } from './components/wardrobe/WardrobeGrid';
 import { AddGarmentModal } from './components/wardrobe/AddGarmentModal';
 import { GarmentDetailDrawer } from './components/wardrobe/GarmentDetailDrawer';
-import { OnboardingModal } from './components/onboarding/OnboardingModal';
+import {
+  OnboardingModal,
+  ONBOARDING_STEP_KEY,
+} from './components/onboarding/OnboardingModal';
+import {
+  QuickGuideModal,
+  hasSeenQuickGuide,
+  markQuickGuideSeen,
+} from './components/onboarding/QuickGuideModal';
+
+function shouldShowQuickGuideOnBoot(): boolean {
+  if (hasSeenQuickGuide()) return false;
+  try {
+    // Returning from OAuth redirect inside Onboarding Step 1 -> go straight to Step 2
+    if (localStorage.getItem(ONBOARDING_STEP_KEY)) return false;
+  } catch {
+    // Ignore storage access errors
+  }
+  return true;
+}
 
 const ColorPaletteStudio = lazy(() =>
   import('./components/palette/ColorPaletteStudio').then((m) => ({
@@ -55,6 +74,10 @@ export default function App() {
   );
   const [showAddModal, setShowAddModal] = useState(false);
   const [selectedGarmentId, setSelectedGarmentId] = useState<string | null>(null);
+  const [showFirstRunGuide, setShowFirstRunGuide] = useState<boolean>(() =>
+    shouldShowQuickGuideOnBoot(),
+  );
+  const [replayingGuide, setReplayingGuide] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const bgMigrationStartedRef = useRef(false);
 
@@ -203,6 +226,7 @@ export default function App() {
             personalStyle={personalStyle}
             onUpdatePersonalStyle={handleUpdatePersonalStyle}
             cloudSync={cloudSync}
+            onOpenQuickGuide={() => setReplayingGuide(true)}
           />
         )}
         </Suspense>
@@ -229,7 +253,17 @@ export default function App() {
         />
       )}
 
-      {!settings.onboardingCompleted && (
+      {!settings.onboardingCompleted && showFirstRunGuide && (
+        <QuickGuideModal
+          mode="first_run"
+          onClose={() => {
+            markQuickGuideSeen();
+            setShowFirstRunGuide(false);
+          }}
+        />
+      )}
+
+      {!settings.onboardingCompleted && !showFirstRunGuide && (
         <OnboardingModal
           settings={settings}
           onUpdateSettings={handleUpdateSettings}
@@ -237,6 +271,13 @@ export default function App() {
           hasColorProfile={Boolean(colorProfile)}
           garmentCount={garments.length}
           onComplete={handleCompleteOnboarding}
+        />
+      )}
+
+      {replayingGuide && (
+        <QuickGuideModal
+          mode="replay"
+          onClose={() => setReplayingGuide(false)}
         />
       )}
 

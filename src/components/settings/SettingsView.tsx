@@ -16,6 +16,7 @@ import {
   RefreshCw,
   LogOut,
   ShieldCheck,
+  PlayCircle,
 } from 'lucide-react';
 import type { CloudSyncController } from '../../hooks/useCloudSync';
 import { CLOUD_PROVIDERS } from '../../services/sync';
@@ -60,6 +61,7 @@ interface SettingsViewProps {
   personalStyle: PersonalStyleProfile;
   onUpdatePersonalStyle: (next: PersonalStyleProfile) => void;
   cloudSync: CloudSyncController;
+  onOpenQuickGuide?: () => void;
 }
 
 export function SettingsView({
@@ -71,6 +73,7 @@ export function SettingsView({
   personalStyle,
   onUpdatePersonalStyle,
   cloudSync,
+  onOpenQuickGuide,
 }: SettingsViewProps) {
   const [showKey, setShowKey] = useState<Record<string, boolean>>({});
   const [showTrainModal, setShowTrainModal] = useState(false);
@@ -705,6 +708,21 @@ export function SettingsView({
           </p>
         )}
       </section>
+
+      {/* Quick Guide Replay */}
+      {onOpenQuickGuide && (
+        <section className="bg-white rounded-3xl border border-[#E5E0D7] p-6 flex items-center justify-between gap-3">
+          <h3 className="font-editorial text-2xl font-semibold">Quick Guide</h3>
+          <button
+            type="button"
+            onClick={onOpenQuickGuide}
+            className="btn-parchment inline-flex items-center gap-2 px-4 py-2 text-xs font-medium cursor-pointer shrink-0"
+          >
+            <PlayCircle className="w-4 h-4 text-[#5F6857]" />
+            Quick Guide
+          </button>
+        </section>
+      )}
 
       {/* Backup, Sample Data & Storage */}
       <section className="bg-white rounded-3xl border border-[#E5E0D7] p-6 space-y-4">
