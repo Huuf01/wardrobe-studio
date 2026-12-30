@@ -79,4 +79,68 @@ describe('Planner weather & wear tracking', () => {
       expect(p.garments.some((g) => g.id === 's1')).toBe(false);
     }
   });
+
+  it('borrows non-linen long pants and closed shoes so cold winter weather picks are complete outfits', () => {
+    const jacket = makeGarment({
+      id: 'j1',
+      name: 'Brown Leather Jacket',
+      category: 'outerwear',
+      subcategory: 'Leather Jacket',
+      seasons: ['autumn', 'winter'],
+    });
+    const knit = makeGarment({
+      id: 'k1',
+      name: 'Navy Sweatshirt',
+      category: 'mid_layers',
+      subcategory: 'Sweatshirt',
+      seasons: ['autumn', 'winter'],
+    });
+    // Pants & shoes are NOT tagged winter — should still be borrowed so outfit is complete
+    const chinos = makeGarment({
+      id: 'p1',
+      name: 'Khaki Chinos',
+      category: 'pants',
+      subcategory: 'Chinos',
+      texture: 'cotton_jersey',
+      seasons: ['spring', 'autumn'],
+    });
+    const linenPants = makeGarment({
+      id: 'p2',
+      name: 'White Linen Pants',
+      category: 'pants',
+      subcategory: 'Linen Pants',
+      texture: 'linen',
+      seasons: ['summer'],
+    });
+    const shorts = makeGarment({
+      id: 'p3',
+      name: 'Chino Shorts',
+      category: 'shorts_skirts',
+      subcategory: 'Chino Shorts',
+      seasons: ['summer'],
+    });
+    const loafers = makeGarment({
+      id: 's1',
+      name: 'Black Derby Shoes',
+      category: 'shoes',
+      subcategory: 'Dress Shoes',
+      seasons: ['spring', 'autumn'],
+    });
+
+    const picks = pickWeatherOutfits(
+      [jacket, knit, chinos, linenPants, shorts, loafers],
+      [],
+      'cold',
+      6,
+      null,
+      ['classic_balanced'],
+    );
+    expect(picks.length).toBeGreaterThan(0);
+    for (const p of picks) {
+      expect(p.garments.some((g) => g.category === 'pants')).toBe(true);
+      expect(p.garments.some((g) => g.id === 'p2')).toBe(false);
+      expect(p.garments.some((g) => g.id === 'p3')).toBe(false);
+      expect(p.garments.some((g) => g.category === 'shoes')).toBe(true);
+    }
+  });
 });

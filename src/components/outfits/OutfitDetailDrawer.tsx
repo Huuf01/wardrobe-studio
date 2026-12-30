@@ -102,11 +102,6 @@ export function OutfitDetailDrawer({
             </h3>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            {score && (
-              <span className="px-2.5 py-1 rounded-full bg-[#E9EAE2] border border-[#C9CEC0] text-xs font-semibold text-[#464F3E]">
-                {score.total}
-              </span>
-            )}
             <button
               onClick={onClose}
               className="w-8 h-8 rounded-full hover:bg-[#F2ECE3] flex items-center justify-center text-[#554F47] cursor-pointer"
@@ -124,33 +119,36 @@ export function OutfitDetailDrawer({
           </div>
 
           {score && (
-            <div className="bg-white rounded-2xl border border-[#E3DBD0] p-4 space-y-3">
-              <div className="grid grid-cols-2 gap-2.5">
+            <div className="bg-white rounded-2xl border border-[#E3DBD0] p-3 space-y-2.5">
+              <div className="grid grid-cols-2 gap-x-3.5 gap-y-2">
                 {[
                   { label: 'Proportions', value: score.proportions },
                   { label: 'Texture', value: score.texture },
                   { label: 'Palette', value: score.palette },
                   { label: 'Cohesion', value: score.cohesion },
-                ].map((bar) => (
-                  <div key={bar.label} className="space-y-1">
-                    <div className="flex justify-between text-[11px] text-[#5E574D]">
-                      <span>{bar.label}</span>
-                      <span className="font-semibold">{bar.value}</span>
+                ].map((bar) => {
+                  const score10 = Math.max(1, Math.min(10, Math.round(bar.value / 10)));
+                  return (
+                    <div key={bar.label} className="space-y-1">
+                      <div className="flex justify-between text-[11px] text-[#5E574D]">
+                        <span>{bar.label}</span>
+                        <span className="font-semibold tabular-nums">{score10}/10</span>
+                      </div>
+                      <div className="h-1 rounded-full bg-[#EFE9DF] overflow-hidden">
+                        <div
+                          className={`h-full rounded-full ${
+                            score10 >= 8
+                              ? 'bg-[#5F6857]'
+                              : score10 >= 6
+                                ? 'bg-[#94631E]'
+                                : 'bg-[#B8593E]'
+                          }`}
+                          style={{ width: `${score10 * 10}%` }}
+                        />
+                      </div>
                     </div>
-                    <div className="h-1.5 rounded-full bg-[#EFE9DF] overflow-hidden">
-                      <div
-                        className={`h-full rounded-full ${
-                          bar.value >= 80
-                            ? 'bg-[#5F6857]'
-                            : bar.value >= 60
-                              ? 'bg-[#94631E]'
-                              : 'bg-[#B8593E]'
-                        }`}
-                        style={{ width: `${bar.value}%` }}
-                      />
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
               {score.missingSlots.length > 0 && (
                 <p className="text-[11px] text-[#5E584F]">

@@ -9,18 +9,20 @@ import {
   AlertTriangle,
   Plus,
   Trash2,
-  RotateCw,
 } from 'lucide-react';
 import {
+  ALL_TEXTURE_OPTIONS,
   BOTTOM_RISE_OPTIONS,
   CATEGORY_LIST,
   CATEGORY_MAP,
   FORMALITY_OPTIONS,
   PATTERN_OPTIONS,
   SEASON_OPTIONS,
-  TEXTURE_OPTIONS,
   VOLUME_FIT_OPTIONS,
-  getCutOptionsForCategory,
+  formatLabel,
+  getCutOptionsForGarment,
+  getTextureOptionsForCategory,
+  showFitForCategory,
   type AISettings,
   type BottomRise,
   type ClothingCategory,
@@ -37,7 +39,6 @@ import {
 import {
   makeThumbnailBlob,
   processGarmentInstantFrame,
-  rotateBlob90,
 } from '../../services/image/studioCanvas';
 import {
   analyzeGarmentWithAI,
@@ -314,37 +315,11 @@ export function AddGarmentModal({ settings, onClose, onSaved }: AddGarmentModalP
     void processQueue(newDrafts);
   };
 
-  const handleRotateDraft = async (draft: DraftGarment) => {
-    if (!draft.originalBlob) return;
-    updateDraft(draft.queueId, { status: 'processing', progressLabel: 'Rotating 90°…' });
-    try {
-      const nextOrig = await rotateBlob90(draft.originalBlob);
-      const nextCutout = draft.cutoutBlob ? await rotateBlob90(draft.cutoutBlob) : undefined;
-      const nextFlat = draft.aiFlatlayBlob ? await rotateBlob90(draft.aiFlatlayBlob) : undefined;
-      const activeBlob =
-        (draft.imageMode === 'ai_flatlay' && nextFlat) || nextOrig;
-      const nextThumb = await makeThumbnailBlob(activeBlob);
-      updateDraft(draft.queueId, {
-        originalBlob: nextOrig,
-        cutoutBlob: nextCutout,
-        aiFlatlayBlob: nextFlat,
-        thumbnailBlob: nextThumb,
-        status: 'ready',
-        progressLabel: 'Ready to review',
-      });
-    } catch (err) {
-      updateDraft(draft.queueId, {
-        status: 'ready',
-        aiNote: err instanceof Error ? err.message : 'Rotate failed.',
-      });
-    }
-  };
-
   const handleRetryFlatLay = async (draft: DraftGarment) => {
     if (!draft.originalBlob || !activeImageEdit) return;
     updateDraft(draft.queueId, {
       status: 'processing',
-      progressLabel: `Generating studio flat-lay with ${activeImageEdit.adapter.label}…`,
+      progressLabel: 'Cleaning photo…',
       aiNote: undefined,
     });
     try {
@@ -420,7 +395,7 @@ export function AddGarmentModal({ settings, onClose, onSaved }: AddGarmentModalP
           (d.imageMode === 'ai_flatlay' && d.aiFlatlayBlob) ||
           (d.imageMode === 'offline_cutout' && d.cutoutBlob) ||
           d.originalBlob!;
-        const thumbBlob = d.thumbnailBlob ?? (await makeThumbnailBlob(activeBlob));
+        const thumbBlob = await makeThumbnailBlob(activeBlob);
 
         const item: GarmentItem = {
           id: crypto.randomUUID(),
@@ -645,15 +620,6 @@ export function AddGarmentModal({ settings, onClose, onSaved }: AddGarmentModalP
 
                     {/* Actions */}
                     <div className="flex flex-wrap gap-2">
-                      {activeDraft.originalBlob && activeDraft.status === 'ready' && (
-                        <button
-                          onClick={() => void handleRotateDraft(activeDraft)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-[#DED8CE] text-xs font-medium text-[#3E3A34] hover:bg-[#F5F2EC] cursor-pointer"
-                        >
-                          <RotateCw className="w-3.5 h-3.5" />
-                          Rotate
-                        </button>
-                      )}
                       {activeVision && activeDraft.status === 'ready' && (
                         <button
                           onClick={() => void handleRetryAutoTag(activeDraft)}
@@ -720,11 +686,18 @@ export function AddGarmentModal({ settings, onClose, onSaved }: AddGarmentModalP
                           value={activeDraft.category}
                           onChange={(e) => {
                             const cat = e.target.value as ClothingCategory;
-                            const cutOpts = getCutOptionsForCategory(cat);
+                            const nextSub = CATEGORY_MAP[cat].subcategories[0];
+                            const cutOpts = getCutOptionsForGarment(cat, nextSub);
+                            const nextTexOpts = getTextureOptionsForCategory(cat);
+                            const nextTex =
+                              cat === 'shoes' && !nextTexOpts.some((t) => t.id === activeDraft.texture)
+                                ? nextTexOpts[0].id
+                                : activeDraft.texture;
                             updateDraft(activeDraft.queueId, {
                               category: cat,
-                              subcategory: CATEGORY_MAP[cat].subcategories[0],
+                              subcategory: nextSub,
                               cutLength: cutOpts.length > 0 ? cutOpts[0].id : 'na',
+                              texture: nextTex,
                             });
                           }}
                           className="w-full px-3 py-2 rounded-xl bg-white border border-[#E5E0D7] text-sm"
@@ -743,9 +716,20 @@ export function AddGarmentModal({ settings, onClose, onSaved }: AddGarmentModalP
                         <select
                           aria-label="Garment subcategory"
                           value={activeDraft.subcategory}
-                          onChange={(e) =>
-                            updateDraft(activeDraft.queueId, { subcategory: e.target.value })
-                          }
+                          onChange={(e) => {
+                            const nextSub = e.target.value;
+                            const cutOpts = getCutOptionsForGarment(activeDraft.category, nextSub);
+                            const nextCut =
+                              cutOpts.length === 0
+                                ? 'na'
+                                : cutOpts.some((o) => o.id === activeDraft.cutLength)
+                                  ? activeDraft.cutLength
+                                  : cutOpts[0].id;
+                            updateDraft(activeDraft.queueId, {
+                              subcategory: nextSub,
+                              cutLength: nextCut,
+                            });
+                          }}
                           className="w-full px-3 py-2 rounded-xl bg-white border border-[#E5E0D7] text-sm"
                         >
                           {(CATEGORY_MAP[activeDraft.category] ?? CATEGORY_MAP.tshirts_tops).subcategories.map((sub) => (
@@ -757,100 +741,132 @@ export function AddGarmentModal({ settings, onClose, onSaved }: AddGarmentModalP
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="text-[11px] uppercase tracking-wider text-[#5E584F] block mb-1">
-                          Volume / Fit
-                        </label>
-                        <select
-                          aria-label="Garment volume or fit"
-                          value={activeDraft.volumeFit}
-                          onChange={(e) =>
-                            updateDraft(activeDraft.queueId, {
-                              volumeFit: e.target.value as VolumeFit,
-                            })
-                          }
-                          className="w-full px-3 py-2 rounded-xl bg-white border border-[#E5E0D7] text-sm"
-                        >
-                          {VOLUME_FIT_OPTIONS.map((o) => (
-                            <option key={o.id} value={o.id}>
-                              {o.label}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                      <div>
-                        <label className="text-[11px] uppercase tracking-wider text-[#5E584F] block mb-1">
-                          Cut / Length
-                        </label>
-                        <select
-                          aria-label="Garment cut or length"
-                          value={activeDraft.cutLength}
-                          disabled={getCutOptionsForCategory(activeDraft.category).length === 0}
-                          onChange={(e) =>
-                            updateDraft(activeDraft.queueId, {
-                              cutLength: e.target.value as CutLength,
-                            })
-                          }
-                          className="w-full px-3 py-2 rounded-xl bg-white border border-[#E5E0D7] text-sm disabled:opacity-50"
-                        >
-                          {getCutOptionsForCategory(activeDraft.category).length === 0 ? (
-                            <option value="na">Not applicable</option>
-                          ) : (
-                            getCutOptionsForCategory(activeDraft.category).map((o) => (
-                              <option key={o.id} value={o.id}>
-                                {o.label}
-                              </option>
-                            ))
+                    {(() => {
+                      const showFit = showFitForCategory(activeDraft.category);
+                      const cutOptions = getCutOptionsForGarment(
+                        activeDraft.category,
+                        activeDraft.subcategory,
+                      );
+                      const baseTex = getTextureOptionsForCategory(activeDraft.category);
+                      const textureOptions = baseTex.some((o) => o.id === activeDraft.texture)
+                        ? baseTex
+                        : [
+                            {
+                              id: activeDraft.texture,
+                              label: formatLabel(activeDraft.texture, ALL_TEXTURE_OPTIONS),
+                            },
+                            ...baseTex,
+                          ];
+                      return (
+                        <>
+                          {(showFit || cutOptions.length > 0) && (
+                            <div
+                              className={
+                                showFit && cutOptions.length > 0
+                                  ? 'grid grid-cols-2 gap-3'
+                                  : 'grid grid-cols-1 gap-3'
+                              }
+                            >
+                              {showFit && (
+                                <div>
+                                  <label className="text-[11px] uppercase tracking-wider text-[#5E584F] block mb-1">
+                                    Fit
+                                  </label>
+                                  <select
+                                    aria-label="Garment fit"
+                                    value={activeDraft.volumeFit}
+                                    onChange={(e) =>
+                                      updateDraft(activeDraft.queueId, {
+                                        volumeFit: e.target.value as VolumeFit,
+                                      })
+                                    }
+                                    className="w-full px-3 py-2 rounded-xl bg-white border border-[#E5E0D7] text-sm"
+                                  >
+                                    {VOLUME_FIT_OPTIONS.map((o) => (
+                                      <option key={o.id} value={o.id}>
+                                        {o.label}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </div>
+                              )}
+                              {cutOptions.length > 0 && (
+                                <div>
+                                  <label className="text-[11px] uppercase tracking-wider text-[#5E584F] block mb-1">
+                                    Cut
+                                  </label>
+                                  <select
+                                    aria-label="Garment cut"
+                                    value={
+                                      cutOptions.some((o) => o.id === activeDraft.cutLength)
+                                        ? activeDraft.cutLength
+                                        : cutOptions[0].id
+                                    }
+                                    onChange={(e) =>
+                                      updateDraft(activeDraft.queueId, {
+                                        cutLength: e.target.value as CutLength,
+                                      })
+                                    }
+                                    className="w-full px-3 py-2 rounded-xl bg-white border border-[#E5E0D7] text-sm"
+                                  >
+                                    {cutOptions.map((o) => (
+                                      <option key={o.id} value={o.id}>
+                                        {o.label}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </div>
+                              )}
+                            </div>
                           )}
-                        </select>
-                      </div>
-                    </div>
 
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="text-[11px] uppercase tracking-wider text-[#5E584F] block mb-1">
-                          Fabric / Texture
-                        </label>
-                        <select
-                          aria-label="Garment fabric or texture"
-                          value={activeDraft.texture}
-                          onChange={(e) =>
-                            updateDraft(activeDraft.queueId, {
-                              texture: e.target.value as FabricTexture,
-                            })
-                          }
-                          className="w-full px-3 py-2 rounded-xl bg-white border border-[#E5E0D7] text-sm"
-                        >
-                          {TEXTURE_OPTIONS.map((o) => (
-                            <option key={o.id} value={o.id}>
-                              {o.label}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                      <div>
-                        <label className="text-[11px] uppercase tracking-wider text-[#5E584F] block mb-1">
-                          Pattern / Print
-                        </label>
-                        <select
-                          aria-label="Garment pattern or print"
-                          value={activeDraft.pattern}
-                          onChange={(e) =>
-                            updateDraft(activeDraft.queueId, {
-                              pattern: e.target.value as GarmentPattern,
-                            })
-                          }
-                          className="w-full px-3 py-2 rounded-xl bg-white border border-[#E5E0D7] text-sm"
-                        >
-                          {PATTERN_OPTIONS.map((o) => (
-                            <option key={o.id} value={o.id}>
-                              {o.label}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
+                          <div className="grid grid-cols-2 gap-3">
+                            <div>
+                              <label className="text-[11px] uppercase tracking-wider text-[#5E584F] block mb-1">
+                                Texture
+                              </label>
+                              <select
+                                aria-label="Garment texture"
+                                value={activeDraft.texture}
+                                onChange={(e) =>
+                                  updateDraft(activeDraft.queueId, {
+                                    texture: e.target.value as FabricTexture,
+                                  })
+                                }
+                                className="w-full px-3 py-2 rounded-xl bg-white border border-[#E5E0D7] text-sm"
+                              >
+                                {textureOptions.map((o) => (
+                                  <option key={o.id} value={o.id}>
+                                    {o.label}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                            <div>
+                              <label className="text-[11px] uppercase tracking-wider text-[#5E584F] block mb-1">
+                                Pattern
+                              </label>
+                              <select
+                                aria-label="Garment pattern"
+                                value={activeDraft.pattern}
+                                onChange={(e) =>
+                                  updateDraft(activeDraft.queueId, {
+                                    pattern: e.target.value as GarmentPattern,
+                                  })
+                                }
+                                className="w-full px-3 py-2 rounded-xl bg-white border border-[#E5E0D7] text-sm"
+                              >
+                                {PATTERN_OPTIONS.map((o) => (
+                                  <option key={o.id} value={o.id}>
+                                    {o.label}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                          </div>
+                        </>
+                      );
+                    })()}
 
                     <div>
                       <label className="text-[11px] uppercase tracking-wider text-[#5E584F] block mb-1">

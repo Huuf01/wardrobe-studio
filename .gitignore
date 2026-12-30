@@ -17,6 +17,7 @@ client_secret_*.json
 Images/
 Images.zip
 Person/
+Feedback/
 
 # Editor / OS files
 .vscode/*

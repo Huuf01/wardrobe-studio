@@ -105,6 +105,47 @@ export function pickWeatherOutfits(
   const picks: SuggestedOutfit[] = [];
   const usedSigs = new Set<string>();
 
+  const closetHasUpperOrDress = active.some(
+    (g) =>
+      g.category === 'tshirts_tops' ||
+      g.category === 'shirts' ||
+      g.category === 'mid_layers' ||
+      g.category === 'outerwear' ||
+      g.category === 'dresses',
+  );
+  const closetHasBottom = active.some((g) => {
+    if (condition === 'cold' && g.category === 'shorts_skirts') return false;
+    return g.category === 'pants' || g.category === 'shorts_skirts';
+  });
+  const closetHasWeatherShoes = active.some((g) => {
+    if (g.category !== 'shoes') return false;
+    if ((condition === 'rainy' || condition === 'cold') && isOpenShoe(g)) return false;
+    return true;
+  });
+
+  const isCompleteOutfit = (items: GarmentItem[]): boolean => {
+    const hasDress = items.some((g) => g.category === 'dresses');
+    const hasUpper = items.some(
+      (g) =>
+        g.category === 'tshirts_tops' ||
+        g.category === 'shirts' ||
+        g.category === 'mid_layers' ||
+        g.category === 'outerwear',
+    );
+    const hasBottom = items.some(
+      (g) => g.category === 'pants' || g.category === 'shorts_skirts',
+    );
+    const hasShoe = items.some((g) => g.category === 'shoes');
+
+    if (closetHasUpperOrDress && closetHasBottom && !hasDress && !(hasUpper && hasBottom)) {
+      return false;
+    }
+    if (closetHasWeatherShoes && !hasShoe) {
+      return false;
+    }
+    return true;
+  };
+
   const fitsWeather = (items: GarmentItem[]): boolean => {
     if (condition === 'rainy') {
       if (items.some(isOpenShoe)) return false;
@@ -119,7 +160,7 @@ export function pickWeatherOutfits(
       );
       if (closetHasOuterOrMid && !hasOuterOrMid) return false;
     }
-    return true;
+    return isCompleteOutfit(items);
   };
 
   // Prefer weather-ready saved outfits first

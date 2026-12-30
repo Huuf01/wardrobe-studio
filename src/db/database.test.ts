@@ -7,6 +7,8 @@ import {
   clearAllWardrobeData,
   db,
   deleteGarment,
+  getActiveGarmentBlob,
+  migrateOvershirtsToMidLayers,
   savePlannedDay,
 } from './database';
 import { exportWardrobeZip, importWardrobeZip } from '../services/backup/zipBackup';
@@ -113,5 +115,31 @@ describe('database integrity & tombstones', () => {
     await importWardrobeZip(zip);
     expect(await db.garments.get('g1')).toBeDefined();
     expect(await db.tombstones.get('g1')).toBeUndefined();
+  });
+
+  it('migrateOvershirtsToMidLayers moves overshirts/shackets to mid_layers and leaves regular shirts intact', async () => {
+    await addGarment({ ...makeGarment('o1'), category: 'shirts', subcategory: 'Overshirt', name: 'Grey Wool Overshirt' });
+    await addGarment({ ...makeGarment('o2'), category: 'shirts', subcategory: 'Flannel Shirt', name: 'Olive Shacket' });
+    await addGarment({ ...makeGarment('s1'), category: 'shirts', subcategory: 'Oxford Shirt', name: 'White Oxford Shirt' });
+
+    const moved = await migrateOvershirtsToMidLayers();
+    expect(moved).toBe(2);
+    expect((await db.garments.get('o1'))?.category).toBe('mid_layers');
+    expect((await db.garments.get('o1'))?.subcategory).toBe('Overshirt');
+    expect((await db.garments.get('o2'))?.category).toBe('mid_layers');
+    expect((await db.garments.get('s1'))?.category).toBe('shirts');
+  });
+
+  it('getActiveGarmentBlob falls back to thumbnailBlob before originalBlob when aiFlatlayBlob is missing', () => {
+    const orig = new Blob(['orig'], { type: 'image/webp' });
+    const thumb = new Blob(['thumb'], { type: 'image/webp' });
+    const item: GarmentItem = {
+      ...makeGarment('fb1'),
+      imageMode: 'ai_flatlay',
+      aiFlatlayBlob: undefined,
+      originalBlob: orig,
+      thumbnailBlob: thumb,
+    };
+    expect(getActiveGarmentBlob(item)).toBe(thumb);
   });
 });

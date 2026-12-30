@@ -17,6 +17,14 @@ const VALID_TEXTURES: Set<FabricTexture> = new Set([
   'leather_suede',
   'fleece_sweat',
   'synthetic_tech',
+  'smooth_leather',
+  'suede_nubuck',
+  'patent_leather',
+  'canvas_textile',
+  'satin_velvet',
+  'mesh_knit',
+  'rubber_synthetic',
+  'cork_raffia',
   'other',
 ]);
 
@@ -25,33 +33,62 @@ function inferCategoryFromText(text: string): ClothingCategory | null {
     /\b(leather jacket|wool coat|overcoat|trench|parka|puffer|bomber|raincoat|windbreaker|denim jacket|outerwear|coat|jacket)\b/.test(
       text,
     ) &&
-    !/\bsuit jacket\b/.test(text)
+    !/\bsuit jacket\b/.test(text) &&
+    !/\bshirt[- ]jacket\b/.test(text)
   ) {
     return 'outerwear';
   }
   if (
-    /\b(blazer|suit jacket|waistcoat|vest|gilet|sweater|jumper|cardigan|pullover|turtleneck|hoodie|sweatshirt|knitwear)\b/.test(
+    /\b(overshirt|shacket|shirt[- ]jacket|chore shirt|sweater vest|blazer|suit jacket|waistcoat|vest|gilet|sweater|jumper|cardigan|pullover|turtleneck|hoodie|sweatshirt|knitwear)\b/.test(
       text,
     )
   ) {
     return 'mid_layers';
   }
   if (
-    /\b(oxford|dress shirt|button[- ]down|button[- ]up|blouse|linen shirt|flannel|denim shirt|overshirt|shirt)\b/.test(
+    /\b(oxford|dress shirt|button[- ]down|button[- ]up|blouse|linen shirt|flannel|denim shirt|shirt)\b/.test(
       text,
     ) &&
     !/\b(t[- ]?shirt|tee|sweatshirt)\b/.test(text)
   ) {
     return 'shirts';
   }
-  if (/\b(t[- ]?shirt|tee|tank top|camisole|polo|crop top|bodysuit|long[- ]sleeve tee)\b/.test(text)) {
+  if (/\b(t[- ]?shirt|tee|tank top|camisole|polo|crop top|bodysuit|corset|bustier|long[- ]sleeve tee)\b/.test(text)) {
     return 'tshirts_tops';
   }
   return null;
 }
 
-function normalizeTexture(rawTexture: string | undefined, combinedText: string): FabricTexture {
+function normalizeTexture(
+  rawTexture: string | undefined,
+  combinedText: string,
+  category?: ClothingCategory,
+): FabricTexture {
   const t = (rawTexture ?? '').toLowerCase().trim();
+
+  if (category === 'shoes') {
+    if (
+      t === 'smooth_leather' ||
+      t === 'suede_nubuck' ||
+      t === 'patent_leather' ||
+      t === 'canvas_textile' ||
+      t === 'satin_velvet' ||
+      t === 'mesh_knit' ||
+      t === 'rubber_synthetic' ||
+      t === 'cork_raffia'
+    ) {
+      return t;
+    }
+    if (t.includes('patent') || combinedText.includes('patent')) return 'patent_leather';
+    if (t.includes('suede') || t.includes('nubuck') || /\b(suede|nubuck)\b/.test(combinedText)) return 'suede_nubuck';
+    if (t.includes('canvas') || t.includes('textile') || combinedText.includes('canvas')) return 'canvas_textile';
+    if (t.includes('satin') || t.includes('velvet')) return 'satin_velvet';
+    if (t.includes('mesh') || t.includes('knit')) return 'mesh_knit';
+    if (t.includes('cork') || t.includes('raffia')) return 'cork_raffia';
+    if (t.includes('rubber') || t.includes('synth')) return 'rubber_synthetic';
+    if (t.includes('leather') || /\b(leather|calfskin|hide)\b/.test(combinedText)) return 'smooth_leather';
+    return 'smooth_leather';
+  }
 
   // Cross-check garment title/subcategory for obvious leather/denim/wool mismatches
   if (/\b(leather|faux leather|suede|lambskin|cowhide|pu leather|pleather)\b/.test(combinedText)) {
@@ -109,7 +146,7 @@ export function normalizeGarmentAIAnalysis(
     }
   }
 
-  const texture = normalizeTexture(raw.texture, combined);
+  const texture = normalizeTexture(raw.texture, combined, category);
 
   const validSubcategories = CATEGORY_MAP[category].subcategories;
   const matchedSub =

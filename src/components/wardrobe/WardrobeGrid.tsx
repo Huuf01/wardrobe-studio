@@ -38,8 +38,8 @@ function GarmentCard({
 }) {
   const thumbUrl = useBlobUrl(item.thumbnailBlob ?? getActiveGarmentBlob(item));
   const match = useMemo(
-    () => evaluatePaletteMatch(item.colors, colorProfile),
-    [item.colors, colorProfile],
+    () => evaluatePaletteMatch(item.colors, colorProfile, item.category),
+    [item.colors, colorProfile, item.category],
   );
 
   const matchBadgeStyle: Record<PaletteMatchTier, string> = {
@@ -119,7 +119,7 @@ export function WardrobeGrid({
       if (fitFilter !== 'all' && item.volumeFit !== fitFilter) return false;
       if (textureFilter !== 'all' && item.texture !== textureFilter) return false;
       if (paletteFilter !== 'all' && colorProfile) {
-        const res = evaluatePaletteMatch(item.colors, colorProfile);
+        const res = evaluatePaletteMatch(item.colors, colorProfile, item.category);
         if (res.tier !== paletteFilter) return false;
       }
       if (q) {

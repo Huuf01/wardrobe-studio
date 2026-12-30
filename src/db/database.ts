@@ -56,7 +56,54 @@ export class WardrobeStudioDB extends Dexie {
       plannedDays: 'date, status, updatedAt, *garmentIds',
       tombstones: 'id, kind, deletedAt',
     });
+    this.version(6)
+      .stores({
+        garments: 'id, category, subcategory, volumeFit, texture, formality, isActive, createdAt, updatedAt',
+        colorProfiles: 'id',
+        outfits: 'id, occasion, createdAt, *garmentIds',
+        plannedDays: 'date, status, updatedAt, *garmentIds',
+        tombstones: 'id, kind, deletedAt',
+      })
+      .upgrade((tx) => {
+        const now = Date.now();
+        return tx
+          .table('garments')
+          .toCollection()
+          .modify((g: { category: string; subcategory?: string; name?: string; updatedAt?: number }) => {
+            const sub = (g.subcategory ?? '').toLowerCase();
+            const name = g.name ?? '';
+            if (g.category === 'shirts' && (sub === 'overshirt' || /\b(overshirt|shacket)\b/i.test(name))) {
+              g.category = 'mid_layers';
+              g.subcategory = 'Overshirt';
+              g.updatedAt = now;
+            }
+          });
+      });
   }
+}
+
+export async function migrateOvershirtsToMidLayers(): Promise<number> {
+  const now = Date.now();
+  const candidates = await db.garments
+    .where('category')
+    .equals('shirts')
+    .filter((g) => {
+      const sub = (g.subcategory ?? '').toLowerCase();
+      return sub === 'overshirt' || /\b(overshirt|shacket)\b/i.test(g.name ?? '');
+    })
+    .toArray();
+  if (candidates.length === 0) return 0;
+  await db.transaction('rw', db.garments, async () => {
+    for (const g of candidates) {
+      await db.garments.update(g.id, {
+        category: 'mid_layers',
+        subcategory: 'Overshirt',
+        updatedAt: now,
+      });
+    }
+  });
+  notifyLocalMutation();
+  return candidates.length;
 }
 
 export const db = new WardrobeStudioDB();
@@ -235,10 +282,12 @@ export async function getStorageUsage(): Promise<{ usedBytes: number; quotaBytes
 }
 
 export function getActiveGarmentBlob(item: GarmentItem): Blob {
-  if (item.imageMode === 'ai_flatlay' && item.aiFlatlayBlob) return item.aiFlatlayBlob;
+  if (item.imageMode === 'ai_flatlay') {
+    return item.aiFlatlayBlob ?? item.thumbnailBlob ?? item.originalBlob;
+  }
   if (item.imageMode === 'offline_cutout' && item.cutoutBlob) return item.cutoutBlob;
   if (item.imageMode === 'original') return item.originalBlob;
-  return item.aiFlatlayBlob ?? item.cutoutBlob ?? item.originalBlob;
+  return item.aiFlatlayBlob ?? item.cutoutBlob ?? item.thumbnailBlob ?? item.originalBlob;
 }
 
 export function formatBytes(bytes: number): string {

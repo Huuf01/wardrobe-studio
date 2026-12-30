@@ -69,4 +69,43 @@ describe('CIELAB color science', () => {
       expect(['neutral', 'great_match']).toContain(denimMatch.tier);
     }
   });
+
+  it('exempts classic neutral shoes and bags while keeping face-adjacent apparel strict', () => {
+    const softSummer = presetToColorProfile(
+      SEASON_12_PRESETS.find((p) => p.seasonType === 'Soft Summer')!,
+      true,
+    );
+
+    // Shoes & bags worn away from the face: classic neutrals always score Neutral
+    expect(
+      evaluatePaletteMatch(
+        [{ hex: '#141414', name: 'Black', undertone: 'neutral' }],
+        softSummer,
+        'shoes',
+      ).tier,
+    ).toBe('neutral');
+    expect(
+      evaluatePaletteMatch(
+        [{ hex: '#6B4423', name: 'Cognac Brown', undertone: 'warm' }],
+        softSummer,
+        'bags',
+      ).tier,
+    ).toBe('neutral');
+    expect(
+      evaluatePaletteMatch(
+        [{ hex: '#1E2C45', name: 'Navy', undertone: 'cool' }],
+        softSummer,
+        'shoes',
+      ).tier,
+    ).toBe('neutral');
+
+    // Face-adjacent apparel stays strict (Optic White remains outside_palette in Soft Summer)
+    expect(
+      evaluatePaletteMatch(
+        [{ hex: '#FFFFFF', name: 'Optic White', undertone: 'neutral' }],
+        softSummer,
+        'shirts',
+      ).tier,
+    ).toBe('outside_palette');
+  });
 });

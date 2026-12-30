@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { GarmentItem } from '../../types/wardrobe';
+import {
+  CATEGORY_MAP,
+  FORMALITY_OPTIONS,
+  getCutOptionsForGarment,
+  getTextureOptionsForCategory,
+  showFitForCategory,
+  type GarmentItem,
+} from '../../types/wardrobe';
 import { SEASON_12_PRESETS, presetToColorProfile } from '../../data/seasons12';
 import { generateSeasonalSuggestions, scoreOutfit } from './rulesEngine';
 
@@ -158,5 +165,43 @@ describe('Deterministic 3-layer styling engine', () => {
         .map((g) => g.id),
     );
     expect(usedTopIds.size).toBeGreaterThan(1);
+  });
+
+  it('exposes Zara-aligned category-aware Fit, Cut, Texture, Overshirt L2, and 6-tier Formality', () => {
+    expect(CATEGORY_MAP.mid_layers.subcategories).toContain('Overshirt');
+    expect(CATEGORY_MAP.shirts.subcategories).not.toContain('Overshirt');
+    expect(FORMALITY_OPTIONS.map((f) => f.id)).toEqual([
+      'sport',
+      'loungewear',
+      'casual',
+      'smart_casual',
+      'business',
+      'formal',
+    ]);
+    expect(showFitForCategory('shoes')).toBe(false);
+    expect(showFitForCategory('bags')).toBe(false);
+    expect(showFitForCategory('accessories')).toBe(false);
+    expect(showFitForCategory('pants')).toBe(true);
+
+    expect(getCutOptionsForGarment('pants').map((o) => o.id)).toContain('flared');
+    expect(getCutOptionsForGarment('shorts_skirts', 'Midi Skirt').map((o) => o.id)).not.toContain('flared');
+    expect(getCutOptionsForGarment('shorts_skirts', 'Midi Skirt').map((o) => o.id)).toEqual([
+      'a_line',
+      'pencil_straight',
+      'pleated',
+      'wrap',
+    ]);
+    expect(getCutOptionsForGarment('shorts_skirts', 'Bermuda Shorts').map((o) => o.id)).toEqual([
+      'short',
+      'mid_thigh',
+      'knee_length',
+    ]);
+    expect(getCutOptionsForGarment('dresses', 'Wrap Dress').map((o) => o.id)).toEqual(['mini', 'midi', 'maxi']);
+    expect(getCutOptionsForGarment('bags', 'Tote').map((o) => o.id)).toEqual(['small', 'medium', 'large']);
+    expect(getCutOptionsForGarment('accessories', 'Scarf').map((o) => o.id)).toEqual(['small', 'medium', 'large']);
+    expect(getCutOptionsForGarment('accessories', 'Belt')).toEqual([]);
+    expect(getCutOptionsForGarment('shoes', 'Sneakers')).toEqual([]);
+    expect(getTextureOptionsForCategory('shoes').map((o) => o.id)).toContain('suede_nubuck');
+    expect(getTextureOptionsForCategory('shoes').map((o) => o.id)).toContain('cork_raffia');
   });
 });

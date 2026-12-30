@@ -1,4 +1,4 @@
-import type { ColorProfile, ColorUndertone, GarmentColor } from '../../types/wardrobe';
+import type { ClothingCategory, ColorProfile, ColorUndertone, GarmentColor } from '../../types/wardrobe';
 
 export interface RGB {
   r: number;
@@ -277,9 +277,23 @@ function getProfileLabs(profile: ColorProfile): PrecomputedProfileLabs {
   return built;
 }
 
+function isClassicGroundingNeutral(hex: string): boolean {
+  const { L, a, b } = hexToLabCached(hex);
+  const C = Math.hypot(a, b);
+  const H = ((Math.atan2(b, a) * 180) / Math.PI + 360) % 360;
+  // Black, charcoal, gray, white, cream, off-white
+  if (C <= 14) return true;
+  // Brown, cognac, tan, camel, beige, taupe
+  if (H >= 20 && H <= 90 && C <= 34) return true;
+  // Navy
+  if (L <= 36 && b <= -4 && C <= 30) return true;
+  return false;
+}
+
 export function evaluatePaletteMatch(
   garmentColors: GarmentColor[],
   profile: ColorProfile | null | undefined,
+  category?: ClothingCategory,
 ): PaletteMatchResult {
   if (!profile || garmentColors.length === 0) {
     return {
@@ -288,6 +302,20 @@ export function evaluatePaletteMatch(
       matchedSwatchName: null,
       matchedSwatchHex: null,
       label: 'No Palette',
+    };
+  }
+
+  // Shoes & bags sit away from the face: classic grounding neutrals never clash with a color season
+  if (
+    (category === 'shoes' || category === 'bags') &&
+    isClassicGroundingNeutral(garmentColors[0].hex)
+  ) {
+    return {
+      tier: 'neutral',
+      bestDistance: 0,
+      matchedSwatchName: 'Classic Neutral',
+      matchedSwatchHex: garmentColors[0].hex,
+      label: 'Core Neutral',
     };
   }
 

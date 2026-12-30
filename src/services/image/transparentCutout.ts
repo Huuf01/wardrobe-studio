@@ -451,7 +451,7 @@ const cutoutCache = new Map<string, CachedCutout>();
 const inFlightCache = new Map<string, Promise<CachedCutout>>();
 
 export function getCutoutCacheKey(item: GarmentItem): string {
-  return `v2:${item.id}:${item.updatedAt}:${item.imageMode}`;
+  return `v3:${item.id}:${item.updatedAt}:${item.imageMode}`;
 }
 
 function cacheGet(key: string): CachedCutout | undefined {
@@ -494,7 +494,7 @@ export async function getTransparentCutout(item: GarmentItem): Promise<CachedCut
   if (existing) return existing;
 
   const promise = (async (): Promise<CachedCutout> => {
-    const activeBlob = getActiveGarmentBlob(item);
+    const activeBlob = item.aiFlatlayBlob ?? getActiveGarmentBlob(item);
     const img = await blobToImage(activeBlob);
     const scale = Math.min(1, CUTOUT_MAX_DIM / Math.max(img.naturalWidth, img.naturalHeight));
     const w = Math.max(1, Math.round(img.naturalWidth * scale));

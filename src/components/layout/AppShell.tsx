@@ -85,9 +85,11 @@ export function AppShell({
       <aside className="hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0 border-r border-[#E3DBD0] bg-[#F5F0E8]/90 backdrop-blur-sm z-40">
         <div className="px-6 pt-7 pb-6">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-full bg-[#5F6857] flex items-center justify-center text-[#FAF7F2]">
-              <Shirt className="w-4 h-4" strokeWidth={1.75} />
-            </div>
+            <img
+              src={`${import.meta.env.BASE_URL}icon.svg`}
+              alt=""
+              className="w-8 h-8 rounded-lg shrink-0"
+            />
             <div>
               <h1 className="font-editorial text-2xl font-semibold leading-none tracking-tight">
                 Tela
@@ -152,9 +154,11 @@ export function AppShell({
         {/* Top Bar */}
         <header className="sticky top-0 z-40 h-14 sm:h-16 w-full max-w-full bg-[#FAF7F2]/92 backdrop-blur-md border-b border-[#E3DBD0] px-3 sm:px-4 md:px-8 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 md:hidden min-w-0 shrink">
-            <div className="w-7 h-7 rounded-full bg-[#5F6857] flex items-center justify-center text-[#FAF7F2] shrink-0">
-              <Shirt className="w-3.5 h-3.5" />
-            </div>
+            <img
+              src={`${import.meta.env.BASE_URL}icon.svg`}
+              alt=""
+              className="w-7 h-7 rounded-md shrink-0"
+            />
             <span className="font-editorial text-lg sm:text-xl font-semibold whitespace-nowrap truncate">
               Tela
             </span>

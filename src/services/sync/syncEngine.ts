@@ -495,6 +495,11 @@ async function executeCloudSync(
     if (!blobs.cutout) cutoutBlob = undefined;
     if (!blobs.aiFlatlay) aiFlatlayBlob = undefined;
 
+    // Keep existing local flat-lay if remote blob download transiently returned null
+    if (blobs.aiFlatlay && !aiFlatlayBlob && entry.existingLocal?.aiFlatlayBlob) {
+      aiFlatlayBlob = entry.existingLocal.aiFlatlayBlob;
+    }
+
     const finalOriginal = originalBlob ?? thumbnailBlob;
     const finalThumb = thumbnailBlob ?? originalBlob;
     if (!finalOriginal || !finalThumb) {

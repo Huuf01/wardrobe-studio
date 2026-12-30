@@ -12,6 +12,14 @@ const TEXTURE_QUERY_LABEL: Record<FabricTexture, string> = {
   leather_suede: 'leather',
   fleece_sweat: 'fleece',
   synthetic_tech: 'technical',
+  smooth_leather: 'smooth leather',
+  suede_nubuck: 'suede',
+  patent_leather: 'patent leather',
+  canvas_textile: 'canvas',
+  satin_velvet: 'satin',
+  mesh_knit: 'mesh',
+  rubber_synthetic: 'rubber',
+  cork_raffia: 'cork',
   other: '',
 };
 

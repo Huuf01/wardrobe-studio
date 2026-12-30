@@ -374,44 +374,39 @@ export function PlanView({
       </section>
 
       {/* Tomorrow Weather Card (Open-Meteo Free, No Key) */}
-      <section className="bg-[#E9EAE2] rounded-3xl border border-[#D4D7CB] p-5 space-y-4">
+      <section className="bg-[#E9EAE2] rounded-3xl border border-[#D4D7CB] p-4 sm:p-5 space-y-3.5">
         {editingCity || !location ? (
-          <form onSubmit={(e) => void handleSaveCity(e)} className="space-y-3">
-            <div className="flex items-center gap-2 text-sm font-medium text-[#25231E]">
-              <MapPin className="w-4 h-4 text-[#5F6857]" />
-              <span>Set your city for tomorrow&apos;s weather outfits</span>
-            </div>
-            <div className="flex gap-2">
+          <form onSubmit={(e) => void handleSaveCity(e)} className="space-y-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <MapPin className="w-4 h-4 text-[#5F6857] shrink-0" aria-hidden="true" />
               <input
                 type="text"
                 aria-label="City for tomorrow's weather"
                 value={cityInput}
                 onChange={(e) => setCityInput(e.target.value)}
-                placeholder="e.g. Amsterdam, London, New York"
-                className="flex-1 px-4 py-2 rounded-full bg-white border border-[#D4D7CB] text-sm focus:border-[#5F6857] focus-visible:ring-2 focus-visible:ring-[#25231E]"
+                placeholder="City"
+                className="flex-1 min-w-0 px-3.5 py-2 rounded-full bg-white border border-[#D4D7CB] text-sm focus:border-[#5F6857] focus-visible:ring-2 focus-visible:ring-[#25231E]"
               />
               <button
                 type="submit"
                 disabled={weatherLoading}
-                className="btn-sage px-5 py-2 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                className="btn-sage px-4 py-2 text-xs font-medium inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap cursor-pointer disabled:opacity-50"
               >
                 {weatherLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                Save City
+                Save
               </button>
               {location && (
                 <button
                   type="button"
                   onClick={() => setEditingCity(false)}
-                  className="btn-parchment px-3 py-2 text-xs cursor-pointer"
+                  aria-label="Cancel city edit"
+                  className="btn-parchment w-8 h-8 rounded-full flex items-center justify-center shrink-0 cursor-pointer"
                 >
-                  Cancel
+                  <X className="w-3.5 h-3.5" />
                 </button>
               )}
             </div>
             {weatherError && <p className="text-xs text-[#9A422B]">{weatherError}</p>}
-            <p className="text-[11px] text-[#6A6459]">
-              Powered by free Open-Meteo weather — no API key required.
-            </p>
           </form>
         ) : (
           <>
@@ -651,24 +646,32 @@ export function PlanView({
                   </p>
                 ) : (
                   <div className="space-y-2">
-                    {outfits.map((o) => (
-                      <button
-                        key={o.id}
-                        onClick={() => {
-                          void handleAssignOutfitToDate(selectedDate, o.name, o.garmentIds, o.id);
-                          setSelectedDate(null);
-                        }}
-                        className="w-full text-left bg-white hover:bg-[#F2ECE3] rounded-2xl border border-[#E3DBD0] p-3 flex items-center justify-between gap-3 cursor-pointer"
-                      >
-                        <div className="min-w-0">
-                          <p className="text-sm font-medium truncate">{o.name}</p>
-                          <p className="text-[11px] text-[#7D766B]">
-                            {o.garmentIds.length} pieces • {o.occasion.replace('_', ' ')}
-                          </p>
-                        </div>
-                        <span className="btn-sage px-3 py-1 text-[11px] shrink-0">Assign</span>
-                      </button>
-                    ))}
+                    {outfits.map((o) => {
+                      const outfitGarments = o.garmentIds
+                        .map((id) => garmentById.get(id))
+                        .filter((g): g is GarmentItem => Boolean(g));
+                      return (
+                        <button
+                          key={o.id}
+                          onClick={() => {
+                            void handleAssignOutfitToDate(selectedDate, o.name, o.garmentIds, o.id);
+                            setSelectedDate(null);
+                          }}
+                          className="w-full text-left bg-white hover:bg-[#F2ECE3] rounded-2xl border border-[#E3DBD0] p-2.5 flex items-center gap-3 cursor-pointer"
+                        >
+                          <div className="w-14 shrink-0">
+                            <OutfitCollage garments={outfitGarments} size="sm" />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="text-sm font-medium truncate">{o.name}</p>
+                            <p className="text-[11px] text-[#7D766B] capitalize">
+                              {o.garmentIds.length} pieces • {o.occasion.replace('_', ' ')}
+                            </p>
+                          </div>
+                          <span className="btn-sage px-3 py-1 text-[11px] shrink-0">Assign</span>
+                        </button>
+                      );
+                    })}
                   </div>
                 )}
               </div>

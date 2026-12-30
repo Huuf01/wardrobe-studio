@@ -25,6 +25,20 @@ export type CutLength =
   | 'straight'
   | 'tapered'
   | 'wide_leg'
+  | 'flared'
+  | 'a_line'
+  | 'pencil_straight'
+  | 'pleated'
+  | 'wrap'
+  | 'short'
+  | 'mid_thigh'
+  | 'knee_length'
+  | 'mini'
+  | 'midi'
+  | 'maxi'
+  | 'small'
+  | 'medium'
+  | 'large'
   | 'na';
 
 export type FabricTexture =
@@ -38,19 +52,37 @@ export type FabricTexture =
   | 'leather_suede'
   | 'fleece_sweat'
   | 'synthetic_tech'
+  | 'smooth_leather'
+  | 'suede_nubuck'
+  | 'patent_leather'
+  | 'canvas_textile'
+  | 'satin_velvet'
+  | 'mesh_knit'
+  | 'rubber_synthetic'
+  | 'cork_raffia'
   | 'other';
 
 export type GarmentPattern =
   | 'solid'
   | 'striped'
   | 'plaid_check'
+  | 'animal_print'
   | 'floral'
+  | 'polka_dot'
+  | 'geometric'
+  | 'houndstooth_herringbone'
   | 'graphic'
   | 'textured_ribbed';
 
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
 
-export type Formality = 'loungewear' | 'casual' | 'smart_casual' | 'formal';
+export type Formality =
+  | 'sport'
+  | 'loungewear'
+  | 'casual'
+  | 'smart_casual'
+  | 'business'
+  | 'formal';
 
 export type ColorUndertone = 'warm' | 'cool' | 'neutral';
 
@@ -185,7 +217,16 @@ export const CATEGORY_LIST: CategoryMeta[] = [
     shortLabel: 'T-Shirts & Tops',
     layer: 1,
     cutKind: 'top',
-    subcategories: ['T-Shirt', 'Long-Sleeve Tee', 'Tank Top', 'Polo', 'Camisole', 'Crop Top', 'Bodysuit'],
+    subcategories: [
+      'T-Shirt',
+      'Long-Sleeve Tee',
+      'Tank Top',
+      'Polo',
+      'Crop Top',
+      'Bodysuit',
+      'Camisole',
+      'Corset / Bustier',
+    ],
     studioPresentation: 'flatlay',
   },
   {
@@ -202,7 +243,6 @@ export const CATEGORY_LIST: CategoryMeta[] = [
       'Linen Shirt',
       'Denim Shirt',
       'Flannel Shirt',
-      'Overshirt',
     ],
     studioPresentation: 'flatlay',
   },
@@ -213,11 +253,13 @@ export const CATEGORY_LIST: CategoryMeta[] = [
     layer: 2,
     cutKind: 'top',
     subcategories: [
+      'Overshirt',
       'Crewneck Sweater',
       'Jumper',
       'Cardigan',
       'Turtleneck',
       'V-Neck Knit',
+      'Sweater Vest',
       'Blazer',
       'Suit Jacket',
       'Vest / Gilet',
@@ -252,7 +294,15 @@ export const CATEGORY_LIST: CategoryMeta[] = [
     label: 'Pants & Trousers',
     shortLabel: 'Pants',
     cutKind: 'bottom',
-    subcategories: ['Jeans', 'Chinos', 'Dress Trousers', 'Cargo Pants', 'Sweatpants', 'Linen Pants', 'Corduroys'],
+    subcategories: [
+      'Jeans',
+      'Chinos',
+      'Tailored Trousers',
+      'Cargo Pants',
+      'Linen Pants',
+      'Corduroys',
+      'Sweatpants',
+    ],
     studioPresentation: 'flatlay',
   },
   {
@@ -260,7 +310,17 @@ export const CATEGORY_LIST: CategoryMeta[] = [
     label: 'Shorts & Skirts',
     shortLabel: 'Shorts & Skirts',
     cutKind: 'bottom',
-    subcategories: ['Denim Shorts', 'Chino Shorts', 'Tailored Shorts', 'Mini Skirt', 'Midi Skirt', 'Maxi Skirt'],
+    subcategories: [
+      'Mini Skirt',
+      'Midi Skirt',
+      'Maxi Skirt',
+      'Skort',
+      'Denim Shorts',
+      'Bermuda Shorts',
+      'Chino Shorts',
+      'Tailored Shorts',
+      'Sweat Shorts',
+    ],
     studioPresentation: 'flatlay',
   },
   {
@@ -268,7 +328,14 @@ export const CATEGORY_LIST: CategoryMeta[] = [
     label: 'Dresses & Jumpsuits',
     shortLabel: 'Dresses',
     cutKind: 'top',
-    subcategories: ['Casual Dress', 'Midi Dress', 'Maxi Dress', 'Shirt Dress', 'Evening Dress', 'Jumpsuit'],
+    subcategories: [
+      'Casual Dress',
+      'Shirt Dress',
+      'Wrap Dress',
+      'Slip Dress',
+      'Evening Dress',
+      'Jumpsuit',
+    ],
     studioPresentation: 'flatlay',
   },
   {
@@ -276,7 +343,16 @@ export const CATEGORY_LIST: CategoryMeta[] = [
     label: 'Shoes & Footwear',
     shortLabel: 'Shoes',
     cutKind: 'none',
-    subcategories: ['Sneakers', 'Loafers', 'Chelsea Boots', 'Ankle Boots', 'Dress Shoes', 'Sandals', 'Heels', 'Flats'],
+    subcategories: [
+      'Sneakers',
+      'Loafers & Moccasins',
+      'Flats & Ballerinas',
+      'Heels & Pumps',
+      'Dress Shoes',
+      'Boots',
+      'Ankle Boots',
+      'Sandals',
+    ],
     studioPresentation: 'profile',
   },
   {
@@ -284,7 +360,15 @@ export const CATEGORY_LIST: CategoryMeta[] = [
     label: 'Bags',
     shortLabel: 'Bags',
     cutKind: 'none',
-    subcategories: ['Tote', 'Crossbody', 'Shoulder Bag', 'Backpack', 'Clutch', 'Weekender'],
+    subcategories: [
+      'Tote',
+      'Crossbody',
+      'Shoulder Bag',
+      'Mini Bag',
+      'Backpack',
+      'Clutch',
+      'Weekender',
+    ],
     studioPresentation: 'profile',
   },
   {
@@ -292,7 +376,17 @@ export const CATEGORY_LIST: CategoryMeta[] = [
     label: 'Accessories',
     shortLabel: 'Accessories',
     cutKind: 'none',
-    subcategories: ['Belt', 'Scarf', 'Hat', 'Sunglasses', 'Watch', 'Jewelry', 'Socks', 'Tie'],
+    subcategories: [
+      'Belt',
+      'Scarf',
+      'Hat / Cap',
+      'Sunglasses',
+      'Watch',
+      'Jewelry',
+      'Tie',
+      'Socks',
+      'Hair Accessory',
+    ],
     studioPresentation: 'flatlay',
   },
 ];
@@ -315,7 +409,7 @@ export const VOLUME_FIT_OPTIONS: { id: VolumeFit; label: string }[] = [
 
 export const TOP_CUT_OPTIONS: { id: CutLength; label: string }[] = [
   { id: 'cropped', label: 'Cropped' },
-  { id: 'standard', label: 'Standard Length' },
+  { id: 'standard', label: 'Standard' },
   { id: 'long', label: 'Longline' },
 ];
 
@@ -324,6 +418,32 @@ export const BOTTOM_CUT_OPTIONS: { id: CutLength; label: string }[] = [
   { id: 'straight', label: 'Straight' },
   { id: 'tapered', label: 'Tapered' },
   { id: 'wide_leg', label: 'Wide-Leg' },
+  { id: 'flared', label: 'Flared' },
+];
+
+export const SKIRT_CUT_OPTIONS: { id: CutLength; label: string }[] = [
+  { id: 'a_line', label: 'A-Line' },
+  { id: 'pencil_straight', label: 'Pencil / Straight' },
+  { id: 'pleated', label: 'Pleated' },
+  { id: 'wrap', label: 'Wrap' },
+];
+
+export const SHORTS_CUT_OPTIONS: { id: CutLength; label: string }[] = [
+  { id: 'short', label: 'Short' },
+  { id: 'mid_thigh', label: 'Mid-Thigh' },
+  { id: 'knee_length', label: 'Knee-Length' },
+];
+
+export const DRESS_CUT_OPTIONS: { id: CutLength; label: string }[] = [
+  { id: 'mini', label: 'Mini' },
+  { id: 'midi', label: 'Midi' },
+  { id: 'maxi', label: 'Maxi' },
+];
+
+export const SIZE_SCALE_CUT_OPTIONS: { id: CutLength; label: string }[] = [
+  { id: 'small', label: 'Small' },
+  { id: 'medium', label: 'Medium' },
+  { id: 'large', label: 'Large' },
 ];
 
 export const TEXTURE_OPTIONS: { id: FabricTexture; label: string }[] = [
@@ -340,11 +460,37 @@ export const TEXTURE_OPTIONS: { id: FabricTexture; label: string }[] = [
   { id: 'other', label: 'Other' },
 ];
 
+export const SHOE_TEXTURE_OPTIONS: { id: FabricTexture; label: string }[] = [
+  { id: 'smooth_leather', label: 'Smooth Leather' },
+  { id: 'suede_nubuck', label: 'Suede / Nubuck' },
+  { id: 'patent_leather', label: 'Patent Leather' },
+  { id: 'canvas_textile', label: 'Canvas / Textile' },
+  { id: 'satin_velvet', label: 'Satin / Velvet' },
+  { id: 'mesh_knit', label: 'Mesh / Knit' },
+  { id: 'rubber_synthetic', label: 'Rubber / Synthetic' },
+  { id: 'cork_raffia', label: 'Cork / Raffia' },
+];
+
+export const ALL_TEXTURE_OPTIONS: { id: FabricTexture; label: string }[] = [
+  ...TEXTURE_OPTIONS,
+  ...SHOE_TEXTURE_OPTIONS,
+];
+
+export function getTextureOptionsForCategory(
+  category: ClothingCategory,
+): { id: FabricTexture; label: string }[] {
+  return category === 'shoes' ? SHOE_TEXTURE_OPTIONS : TEXTURE_OPTIONS;
+}
+
 export const PATTERN_OPTIONS: { id: GarmentPattern; label: string }[] = [
   { id: 'solid', label: 'Solid' },
   { id: 'striped', label: 'Striped' },
-  { id: 'plaid_check', label: 'Plaid / Check' },
+  { id: 'plaid_check', label: 'Tartan / Plaid' },
+  { id: 'animal_print', label: 'Animal Print' },
   { id: 'floral', label: 'Floral' },
+  { id: 'polka_dot', label: 'Polka Dot' },
+  { id: 'geometric', label: 'Geometric' },
+  { id: 'houndstooth_herringbone', label: 'Houndstooth / Herringbone' },
   { id: 'graphic', label: 'Graphic' },
   { id: 'textured_ribbed', label: 'Textured / Ribbed' },
 ];
@@ -363,9 +509,11 @@ export const BOTTOM_RISE_OPTIONS: { id: BottomRise; label: string }[] = [
 ];
 
 export const FORMALITY_OPTIONS: { id: Formality; label: string }[] = [
+  { id: 'sport', label: 'Sport' },
   { id: 'loungewear', label: 'Loungewear' },
   { id: 'casual', label: 'Casual' },
   { id: 'smart_casual', label: 'Smart Casual' },
+  { id: 'business', label: 'Business' },
   { id: 'formal', label: 'Formal' },
 ];
 
@@ -405,11 +553,39 @@ export function formatLabel(
   return list.find((o) => o.id === value)?.label ?? value.replace(/_/g, ' ');
 }
 
-export function getCutOptionsForCategory(category: ClothingCategory) {
-  const kind = CATEGORY_MAP[category]?.cutKind ?? 'none';
-  if (kind === 'top') return TOP_CUT_OPTIONS;
-  if (kind === 'bottom') return BOTTOM_CUT_OPTIONS;
+export function showFitForCategory(category: ClothingCategory): boolean {
+  return category !== 'shoes' && category !== 'bags' && category !== 'accessories';
+}
+
+export function getCutOptionsForGarment(
+  category: ClothingCategory,
+  subcategory?: string,
+): { id: CutLength; label: string }[] {
+  if (
+    category === 'tshirts_tops' ||
+    category === 'shirts' ||
+    category === 'mid_layers' ||
+    category === 'outerwear'
+  ) {
+    return TOP_CUT_OPTIONS;
+  }
+  if (category === 'pants') return BOTTOM_CUT_OPTIONS;
+  if (category === 'shorts_skirts') {
+    if (/skirt|skort/i.test(subcategory ?? '')) {
+      return SKIRT_CUT_OPTIONS;
+    }
+    return SHORTS_CUT_OPTIONS;
+  }
+  if (category === 'dresses') return DRESS_CUT_OPTIONS;
+  if (category === 'bags') return SIZE_SCALE_CUT_OPTIONS;
+  if (category === 'accessories' && /scarf/i.test(subcategory ?? '')) {
+    return SIZE_SCALE_CUT_OPTIONS;
+  }
   return [];
+}
+
+export function getCutOptionsForCategory(category: ClothingCategory) {
+  return getCutOptionsForGarment(category);
 }
 
 /** Migrates legacy v1 category IDs ('tops', 'sweaters') to the 3-layer taxonomy. */
@@ -419,15 +595,18 @@ export function migrateLegacyCategory(
 ): ClothingCategory {
   const c = rawCategory.trim().toLowerCase();
   const sub = (subcategory ?? '').toLowerCase();
+  if (/\b(overshirt|shacket)\b/.test(sub) && (c === 'shirts' || c === 'tops')) {
+    return 'mid_layers';
+  }
   if (c === 'tops') {
-    if (/\b(shirt|blouse|oxford|flannel|overshirt|button)\b/.test(sub) && !/\bt[- ]?shirt\b/.test(sub)) {
+    if (/\b(overshirt|shacket|blazer|vest|gilet|waistcoat|sweater|jumper|cardigan)\b/.test(sub)) {
+      return 'mid_layers';
+    }
+    if (/\b(shirt|blouse|oxford|flannel|button)\b/.test(sub) && !/\bt[- ]?shirt\b/.test(sub)) {
       return 'shirts';
     }
     if (/\b(jacket|coat|trench|overcoat|puffer|parka|bomber)\b/.test(sub)) {
       return 'outerwear';
-    }
-    if (/\b(blazer|vest|gilet|waistcoat|sweater|jumper|cardigan)\b/.test(sub)) {
-      return 'mid_layers';
     }
     return 'tshirts_tops';
   }

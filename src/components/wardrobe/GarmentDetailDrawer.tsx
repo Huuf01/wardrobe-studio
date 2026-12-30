@@ -4,19 +4,21 @@ import {
   Trash2,
   Sparkles,
   Loader2,
-  RotateCw,
   Plus,
 } from 'lucide-react';
 import {
+  ALL_TEXTURE_OPTIONS,
   BOTTOM_RISE_OPTIONS,
   CATEGORY_LIST,
   CATEGORY_MAP,
   FORMALITY_OPTIONS,
   PATTERN_OPTIONS,
   SEASON_OPTIONS,
-  TEXTURE_OPTIONS,
   VOLUME_FIT_OPTIONS,
-  getCutOptionsForCategory,
+  formatLabel,
+  getCutOptionsForGarment,
+  getTextureOptionsForCategory,
+  showFitForCategory,
   type AISettings,
   type BottomRise,
   type ClothingCategory,
@@ -39,10 +41,7 @@ import {
   getActiveImageEditProvider,
   getActiveVisionProvider,
 } from '../../services/ai';
-import {
-  makeThumbnailBlob,
-  rotateBlob90,
-} from '../../services/image/studioCanvas';
+import { makeThumbnailBlob } from '../../services/image/studioCanvas';
 import {
   evaluatePaletteMatch,
   inferUndertone,
@@ -50,7 +49,6 @@ import {
 } from '../../services/color/cielab';
 import { useBlobUrl } from '../../hooks/useBlobUrl';
 import { useDialogA11y } from '../../hooks/useDialogA11y';
-import { BeforeAfterSlider } from '../common/BeforeAfterSlider';
 
 interface GarmentDetailDrawerProps {
   item: GarmentItem;
@@ -77,7 +75,9 @@ export function GarmentDetailDrawer({
   const [formality, setFormality] = useState<Formality>(item.formality);
   const [colors, setColors] = useState<GarmentColor[]>(item.colors);
   const [isActive, setIsActive] = useState(item.isActive);
-  const [imageMode, setImageMode] = useState<ImageDisplayMode>(item.imageMode);
+  const [imageMode, setImageMode] = useState<ImageDisplayMode>(
+    item.aiFlatlayBlob ? 'ai_flatlay' : item.imageMode,
+  );
   const [originalBlob, setOriginalBlob] = useState<Blob>(item.originalBlob);
   const [cutoutBlob, setCutoutBlob] = useState<Blob | undefined>(item.cutoutBlob);
   const [aiFlatlayBlob, setAiFlatlayBlob] = useState<Blob | undefined>(item.aiFlatlayBlob);
@@ -120,9 +120,20 @@ export function GarmentDetailDrawer({
   const previewUrl = useBlobUrl(previewBlob);
 
   const paletteMatch = useMemo(
-    () => evaluatePaletteMatch(colors, colorProfile),
-    [colors, colorProfile],
+    () => evaluatePaletteMatch(colors, colorProfile, category),
+    [colors, colorProfile, category],
   );
+
+  const showFit = showFitForCategory(category);
+  const cutOptions = getCutOptionsForGarment(category, subcategory);
+  const textureOptions = useMemo(() => {
+    const base = getTextureOptionsForCategory(category);
+    if (base.some((o) => o.id === texture)) return base;
+    return [
+      { id: texture, label: formatLabel(texture, ALL_TEXTURE_OPTIONS) },
+      ...base,
+    ];
+  }, [category, texture]);
 
   const handleSave = async () => {
     setSaving(true);
@@ -160,23 +171,6 @@ export function GarmentDetailDrawer({
     }
   };
 
-  const handleRotate90 = async () => {
-    setBusyMsg('Rotating…');
-    setErrorMsg(null);
-    try {
-      const nextOrig = await rotateBlob90(originalBlob);
-      const nextCut = cutoutBlob ? await rotateBlob90(cutoutBlob) : undefined;
-      const nextFlat = aiFlatlayBlob ? await rotateBlob90(aiFlatlayBlob) : undefined;
-      setOriginalBlob(nextOrig);
-      setCutoutBlob(nextCut);
-      setAiFlatlayBlob(nextFlat);
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Rotate failed.');
-    } finally {
-      setBusyMsg(null);
-    }
-  };
-
   const handleRunAIAutoTag = async () => {
     setBusyMsg(`Analyzing with ${activeVision?.adapter.label}…`);
     setErrorMsg(null);
@@ -202,7 +196,7 @@ export function GarmentDetailDrawer({
   };
 
   const handleGenerateFlatLay = async () => {
-    setBusyMsg(`Generating studio flat-lay with ${activeImageEdit?.adapter.label}…`);
+    setBusyMsg('Cleaning photo…');
     setErrorMsg(null);
     try {
       const blob = await generateAIFlatLay(originalBlob, settings, category);
@@ -285,32 +279,23 @@ export function GarmentDetailDrawer({
 
         {/* Scrollable Content */}
         <div className="flex-1 overflow-y-auto p-5 space-y-5">
-          {/* Studio Preview with Automatic Before/After Slider */}
+          {/* Studio Preview controlled by Original | Cleaned toggle */}
           <div className="space-y-2.5">
-            {aiFlatlayBlob && !busyMsg ? (
-              <BeforeAfterSlider
-                originalBlob={originalBlob}
-                cleanedBlob={aiFlatlayBlob}
-                cleanedLabel="Cleaned"
-                alt={name}
-              />
-            ) : (
-              <div className="relative aspect-square rounded-2xl bg-[#F2ECE3] border border-[#E3DBD0] overflow-hidden studio-card-shadow">
-                {previewUrl && (
-                  <img
-                    src={previewUrl}
-                    alt={name}
-                    className="w-full h-full object-contain"
-                  />
-                )}
-                {busyMsg && (
-                  <div className="absolute inset-0 bg-[#FAF7F2]/80 backdrop-blur-xs flex flex-col items-center justify-center gap-2">
-                    <Loader2 className="w-6 h-6 animate-spin text-[#5F6857]" />
-                    <span className="text-xs font-medium">{busyMsg}</span>
-                  </div>
-                )}
-              </div>
-            )}
+            <div className="relative aspect-square rounded-2xl bg-[#F2ECE3] border border-[#E3DBD0] overflow-hidden studio-card-shadow">
+              {previewUrl && (
+                <img
+                  src={previewUrl}
+                  alt={name}
+                  className="w-full h-full object-contain"
+                />
+              )}
+              {busyMsg && (
+                <div className="absolute inset-0 bg-[#FAF7F2]/80 backdrop-blur-xs flex flex-col items-center justify-center gap-2">
+                  <Loader2 className="w-6 h-6 animate-spin text-[#5F6857]" />
+                  <span className="text-xs font-medium">{busyMsg}</span>
+                </div>
+              )}
+            </div>
 
             <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#EFECE6] border border-[#E5E0D7]">
               {(
@@ -335,14 +320,6 @@ export function GarmentDetailDrawer({
             </div>
 
             <div className="flex flex-wrap gap-2">
-              <button
-                onClick={() => void handleRotate90()}
-                disabled={Boolean(busyMsg)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-[#DED8CE] text-xs font-medium hover:bg-[#F5F2EC] cursor-pointer"
-              >
-                <RotateCw className="w-3.5 h-3.5" />
-                Rotate
-              </button>
               {activeVision && (
                 <button
                   onClick={() => void handleRunAIAutoTag()}
@@ -452,10 +429,15 @@ export function GarmentDetailDrawer({
                   value={category}
                   onChange={(e) => {
                     const nextCat = e.target.value as ClothingCategory;
+                    const nextSub = CATEGORY_MAP[nextCat].subcategories[0];
+                    const cutOpts = getCutOptionsForGarment(nextCat, nextSub);
+                    const nextTexOpts = getTextureOptionsForCategory(nextCat);
                     setCategory(nextCat);
-                    setSubcategory(CATEGORY_MAP[nextCat].subcategories[0]);
-                    const cutOpts = getCutOptionsForCategory(nextCat);
+                    setSubcategory(nextSub);
                     setCutLength(cutOpts.length > 0 ? cutOpts[0].id : 'na');
+                    if (nextCat === 'shoes' && !nextTexOpts.some((t) => t.id === texture)) {
+                      setTexture(nextTexOpts[0].id);
+                    }
                   }}
                   className="w-full px-3 py-2 rounded-xl bg-white border border-[#E5E0D7] text-sm"
                 >
@@ -473,7 +455,16 @@ export function GarmentDetailDrawer({
                 <select
                   aria-label="Garment subcategory"
                   value={subcategory}
-                  onChange={(e) => setSubcategory(e.target.value)}
+                  onChange={(e) => {
+                    const nextSub = e.target.value;
+                    const cutOpts = getCutOptionsForGarment(category, nextSub);
+                    setSubcategory(nextSub);
+                    if (cutOpts.length === 0) {
+                      setCutLength('na');
+                    } else if (!cutOpts.some((o) => o.id === cutLength)) {
+                      setCutLength(cutOpts[0].id);
+                    }
+                  }}
                   className="w-full px-3 py-2 rounded-xl bg-white border border-[#E5E0D7] text-sm"
                 >
                   {(CATEGORY_MAP[category] ?? CATEGORY_MAP.tshirts_tops).subcategories.map((s) => (
@@ -485,60 +476,61 @@ export function GarmentDetailDrawer({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="text-[11px] uppercase tracking-wider text-[#5E584F] block mb-1">
-                  Volume / Fit
-                </label>
-                <select
-                  aria-label="Garment volume or fit"
-                  value={volumeFit}
-                  onChange={(e) => setVolumeFit(e.target.value as VolumeFit)}
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-[#E5E0D7] text-sm"
-                >
-                  {VOLUME_FIT_OPTIONS.map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {o.label}
-                    </option>
-                  ))}
-                </select>
+            {(showFit || cutOptions.length > 0) && (
+              <div className={showFit && cutOptions.length > 0 ? 'grid grid-cols-2 gap-3' : 'grid grid-cols-1 gap-3'}>
+                {showFit && (
+                  <div>
+                    <label className="text-[11px] uppercase tracking-wider text-[#5E584F] block mb-1">
+                      Fit
+                    </label>
+                    <select
+                      aria-label="Garment fit"
+                      value={volumeFit}
+                      onChange={(e) => setVolumeFit(e.target.value as VolumeFit)}
+                      className="w-full px-3 py-2 rounded-xl bg-white border border-[#E5E0D7] text-sm"
+                    >
+                      {VOLUME_FIT_OPTIONS.map((o) => (
+                        <option key={o.id} value={o.id}>
+                          {o.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+                {cutOptions.length > 0 && (
+                  <div>
+                    <label className="text-[11px] uppercase tracking-wider text-[#5E584F] block mb-1">
+                      Cut
+                    </label>
+                    <select
+                      aria-label="Garment cut"
+                      value={cutOptions.some((o) => o.id === cutLength) ? cutLength : cutOptions[0].id}
+                      onChange={(e) => setCutLength(e.target.value as CutLength)}
+                      className="w-full px-3 py-2 rounded-xl bg-white border border-[#E5E0D7] text-sm"
+                    >
+                      {cutOptions.map((o) => (
+                        <option key={o.id} value={o.id}>
+                          {o.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
               </div>
-              <div>
-                <label className="text-[11px] uppercase tracking-wider text-[#5E584F] block mb-1">
-                  Cut / Length
-                </label>
-                <select
-                  aria-label="Garment cut or length"
-                  value={cutLength}
-                  disabled={getCutOptionsForCategory(category).length === 0}
-                  onChange={(e) => setCutLength(e.target.value as CutLength)}
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-[#E5E0D7] text-sm disabled:opacity-50"
-                >
-                  {getCutOptionsForCategory(category).length === 0 ? (
-                    <option value="na">Not applicable</option>
-                  ) : (
-                    getCutOptionsForCategory(category).map((o) => (
-                      <option key={o.id} value={o.id}>
-                        {o.label}
-                      </option>
-                    ))
-                  )}
-                </select>
-              </div>
-            </div>
+            )}
 
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="text-[11px] uppercase tracking-wider text-[#5E584F] block mb-1">
-                  Fabric / Texture
+                  Texture
                 </label>
                 <select
-                  aria-label="Garment fabric or texture"
+                  aria-label="Garment texture"
                   value={texture}
                   onChange={(e) => setTexture(e.target.value as FabricTexture)}
                   className="w-full px-3 py-2 rounded-xl bg-white border border-[#E5E0D7] text-sm"
                 >
-                  {TEXTURE_OPTIONS.map((o) => (
+                  {textureOptions.map((o) => (
                     <option key={o.id} value={o.id}>
                       {o.label}
                     </option>
@@ -547,10 +539,10 @@ export function GarmentDetailDrawer({
               </div>
               <div>
                 <label className="text-[11px] uppercase tracking-wider text-[#5E584F] block mb-1">
-                  Pattern / Print
+                  Pattern
                 </label>
                 <select
-                  aria-label="Garment pattern or print"
+                  aria-label="Garment pattern"
                   value={pattern}
                   onChange={(e) => setPattern(e.target.value as GarmentPattern)}
                   className="w-full px-3 py-2 rounded-xl bg-white border border-[#E5E0D7] text-sm"

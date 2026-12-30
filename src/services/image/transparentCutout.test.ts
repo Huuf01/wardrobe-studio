@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { GarmentItem } from '../../types/wardrobe';
-import { getTransparentCutout, stripStudioBackgroundToTransparent } from './transparentCutout';
+import { getCutoutCacheKey, getTransparentCutout, stripStudioBackgroundToTransparent } from './transparentCutout';
 
 vi.mock('./studioCanvas', () => ({
   blobToImage: vi.fn(async () => ({ naturalWidth: 20, naturalHeight: 20 }) as HTMLImageElement),
@@ -225,5 +225,28 @@ describe('transparentCutout LRU cache eviction', () => {
 
     await getTransparentCutout(makeItem(1));
     expect(createdUrls).toHaveLength(countBeforeWarm + 1);
+  });
+
+  it('uses v3 cache key prefix to invalidate pre-fix cached originals', () => {
+    const key = getCutoutCacheKey({
+      id: 'x',
+      name: 'Overshirt',
+      category: 'mid_layers',
+      subcategory: 'Overshirt',
+      volumeFit: 'regular',
+      cutLength: 'standard',
+      texture: 'structured_wool',
+      pattern: 'solid',
+      seasons: ['autumn'],
+      formality: 'casual',
+      colors: [{ hex: '#555555', name: 'Grey', undertone: 'neutral' }],
+      isActive: true,
+      imageMode: 'ai_flatlay',
+      originalBlob: new Blob(),
+      thumbnailBlob: new Blob(),
+      createdAt: 1,
+      updatedAt: 99,
+    });
+    expect(key.startsWith('v3:')).toBe(true);
   });
 });

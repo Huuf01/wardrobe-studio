@@ -48,13 +48,22 @@ const VOLUME_RANK: Record<VolumeFit, number> = {
 };
 
 const FORMALITY_RANK: Record<Formality, number> = {
-  loungewear: 0,
-  casual: 1,
-  smart_casual: 2,
-  formal: 3,
+  sport: 0,
+  loungewear: 1,
+  casual: 2,
+  smart_casual: 3,
+  business: 4,
+  formal: 5,
 };
 
-const LOUD_PATTERNS = new Set(['plaid_check', 'floral', 'graphic']);
+const LOUD_PATTERNS = new Set([
+  'plaid_check',
+  'animal_print',
+  'floral',
+  'polka_dot',
+  'geometric',
+  'graphic',
+]);
 
 const CONTRAST_PAIRS: [FabricTexture, FabricTexture][] = [
   ['chunky_knit', 'denim'],
@@ -128,10 +137,12 @@ function getDominantOccasion(garments: GarmentItem[]): Formality {
   if (garments.length === 0) return 'casual';
   const sum = garments.reduce((acc, g) => acc + FORMALITY_RANK[g.formality], 0);
   const avg = sum / garments.length;
-  if (avg >= 2.5) return 'formal';
-  if (avg >= 1.6) return 'smart_casual';
-  if (avg >= 0.7) return 'casual';
-  return 'loungewear';
+  if (avg >= 4.5) return 'formal';
+  if (avg >= 3.5) return 'business';
+  if (avg >= 2.5) return 'smart_casual';
+  if (avg >= 1.5) return 'casual';
+  if (avg >= 0.6) return 'loungewear';
+  return 'sport';
 }
 
 /**
@@ -299,8 +310,8 @@ export function scoreOutfit(
     }
   }
 
-  if (l1[0]?.subcategory === 'Overshirt' && l2.length === 0) {
-    stylingCues.push(`Try cuffing the sleeves once on ${l1[0].name} to keep the silhouette intentional.`);
+  if (l2[0]?.subcategory === 'Overshirt' && l3.length === 0) {
+    stylingCues.push(`Try cuffing the sleeves once on ${l2[0].name} to keep the silhouette intentional.`);
   }
 
   proportions = clampScore(proportions);
@@ -361,7 +372,7 @@ export function scoreOutfit(
     let outsideCount = 0;
 
     for (const g of garments) {
-      const res = evaluatePaletteMatch(g.colors, colorProfile);
+      const res = evaluatePaletteMatch(g.colors, colorProfile, g.category);
       if (res.tier === 'great_match') greatCount += 1;
       else if (res.tier === 'neutral') neutralCount += 1;
       else if (res.tier === 'outside_palette') outsideCount += 1;
@@ -521,7 +532,38 @@ export function generateSeasonalSuggestions(
   const active = garments.filter((g) => g.isActive && g.seasons.includes(season));
   if (active.length === 0) return [];
 
-  const { l1, l2, l3, dresses, bottoms, shoes, bags } = pickByLayer(active);
+  const allActive = garments.filter((g) => g.isActive);
+  const seasonalLayers = pickByLayer(active);
+  const { l1, l2, l3, dresses, bags } = seasonalLayers;
+  let bottoms = seasonalLayers.bottoms;
+  let shoes = seasonalLayers.shoes;
+
+  // Borrow all-season long pants when none are tagged for the target season (e.g. cold rainy winter)
+  if (bottoms.length === 0) {
+    const fallbackPants = allActive.filter((g) => {
+      if (g.category !== 'pants') return false;
+      if (season === 'winter' && g.texture === 'linen') return false;
+      return true;
+    });
+    if (fallbackPants.length > 0) {
+      bottoms = fallbackPants;
+    } else if (season !== 'winter') {
+      bottoms = allActive.filter((g) => g.category === 'shorts_skirts');
+    }
+  }
+
+  // Borrow all-season closed shoes when none are tagged for the target season
+  if (shoes.length === 0) {
+    shoes = allActive.filter((g) => {
+      if (g.category !== 'shoes') return false;
+      if (season === 'winter' || season === 'autumn') {
+        return !/\b(sandals?|slides?|open[- ]toe|flip[- ]flops?|mules?)\b/i.test(
+          `${g.name} ${g.subcategory}`,
+        );
+      }
+      return true;
+    });
+  }
 
   // Build candidate combinations capped sensibly for instant browser execution
   const candidates: GarmentItem[][] = [];

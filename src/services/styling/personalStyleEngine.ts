@@ -26,14 +26,23 @@ export type OutfitFeedbackKind = 'save' | 'like' | 'dislike';
 export type GapFeedbackKind = 'wishlist' | 'like' | 'dislike';
 
 const FORMALITY_RANK: Record<Formality, number> = {
-  loungewear: 0,
-  casual: 1,
-  smart_casual: 2,
-  formal: 3,
+  sport: 0,
+  loungewear: 1,
+  casual: 2,
+  smart_casual: 3,
+  business: 4,
+  formal: 5,
 };
 
-const BOLD_PATTERNS = new Set(['plaid_check', 'floral', 'graphic']);
-const SUBTLE_PATTERNS = new Set(['striped', 'textured_ribbed']);
+const BOLD_PATTERNS = new Set([
+  'plaid_check',
+  'animal_print',
+  'floral',
+  'polka_dot',
+  'geometric',
+  'graphic',
+]);
+const SUBTLE_PATTERNS = new Set(['striped', 'houndstooth_herringbone', 'textured_ribbed']);
 
 const TRAIT_LABELS: Record<string, string> = {
   // Outfit-level silhouette pairs
@@ -70,9 +79,11 @@ const TRAIT_LABELS: Record<string, string> = {
   'tex:cotton_jersey': 'cotton & jersey',
   'tex:fleece_sweat': 'fleece & sweats',
   'tex:synthetic_tech': 'technical fabrics',
+  'form:sport': 'sportswear',
   'form:loungewear': 'loungewear',
   'form:casual': 'casual wear',
   'form:smart_casual': 'smart casual',
+  'form:business': 'business attire',
   'form:formal': 'formal tailoring',
   'form:high_low': 'high-low mixes',
   'pat:solid': 'solid basics',

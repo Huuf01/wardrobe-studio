@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PROVIDER_ADAPTERS, getActiveImageEditProvider } from './index';
 import { normalizeGarmentAIAnalysis } from './normalize';
+import { buildFlatLayPrompt } from './prompts';
 import { DEFAULT_AI_SETTINGS, loadAISettings } from './settings';
 import { extractJsonObject } from './utils';
 
@@ -200,6 +201,44 @@ describe('Multi-provider AI adapter', () => {
         texture: 'cotton_jersey',
       }).category,
     ).toBe('shirts');
+  });
+
+  it('normalizes overshirts/shackets into mid_layers and shoes into shoe-specific textures', () => {
+    const overshirt = normalizeGarmentAIAnalysis({
+      name: 'Grey Wool Overshirt',
+      category: 'shirts',
+      subcategory: 'Overshirt',
+      texture: 'structured_wool',
+    });
+    expect(overshirt.category).toBe('mid_layers');
+    expect(overshirt.subcategory).toBe('Overshirt');
+
+    const beigeOvershirt = normalizeGarmentAIAnalysis({
+      name: 'Beige Linen Overshirt',
+      category: 'shirts',
+      subcategory: 'Linen Shirt',
+      texture: 'linen',
+    });
+    expect(beigeOvershirt.category).toBe('mid_layers');
+
+    const suedeBoots = normalizeGarmentAIAnalysis({
+      name: 'Brown Suede Ankle Boots',
+      category: 'shoes',
+      subcategory: 'Ankle Boots',
+      texture: 'leather_suede',
+    });
+    expect(suedeBoots.texture).toBe('suede_nubuck');
+  });
+
+  it('includes ironing/stain-removal rules, permanent-character preservation, and shoe cleaning in buildFlatLayPrompt', () => {
+    const shirtPrompt = buildFlatLayPrompt('shirts');
+    expect(shirtPrompt).toMatch(/wrinkles|creases/i);
+    expect(shirtPrompt).toMatch(/fading|rips|missing buttons/i);
+    expect(shirtPrompt).not.toMatch(/FOOTWEAR CLEANING/i);
+
+    const shoePrompt = buildFlatLayPrompt('shoes');
+    expect(shoePrompt).toMatch(/FOOTWEAR CLEANING/i);
+    expect(shoePrompt).toMatch(/scuff|sole grime|footbed/i);
   });
 
   describe.each([

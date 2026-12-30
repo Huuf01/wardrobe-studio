@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db } from './db/database';
+import { db, migrateOvershirtsToMidLayers } from './db/database';
 import { loadAISettings, saveAISettings } from './services/ai/settings';
 import {
   normalizeAllSavedGarmentBackgrounds,
@@ -80,6 +80,7 @@ export default function App() {
   const [replayingGuide, setReplayingGuide] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const bgMigrationStartedRef = useRef(false);
+  const overshirtMigrationRef = useRef(false);
 
   const garments = useLiveQuery(() => db.garments.orderBy('createdAt').reverse().toArray(), []) ?? [];
   const outfits = useLiveQuery(() => db.outfits.orderBy('createdAt').reverse().toArray(), []) ?? [];
@@ -96,6 +97,14 @@ export default function App() {
   }, [toast]);
 
   // One-time local background unification for existing saved garments (0 AI tokens)
+  useEffect(() => {
+    if (overshirtMigrationRef.current) return;
+    overshirtMigrationRef.current = true;
+    void migrateOvershirtsToMidLayers().catch((err) => {
+      console.warn('Overshirt migration skipped:', err);
+    });
+  }, []);
+
   useEffect(() => {
     if (bgMigrationStartedRef.current) return;
     if (garments.length === 0) return;
