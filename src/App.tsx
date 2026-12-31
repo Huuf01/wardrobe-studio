@@ -1,6 +1,7 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, migrateOvershirtsToMidLayers } from './db/database';
+import { pushBackHandler } from './services/navigation/backStack';
 import { loadAISettings, saveAISettings } from './services/ai/settings';
 import {
   normalizeAllSavedGarmentBackgrounds,
@@ -81,6 +82,17 @@ export default function App() {
   const [toast, setToast] = useState<string | null>(null);
   const bgMigrationStartedRef = useRef(false);
   const overshirtMigrationRef = useRef(false);
+  const activeTabRef = useRef<AppTab>(activeTab);
+  activeTabRef.current = activeTab;
+
+  const navigateToTab = useCallback((nextTab: AppTab) => {
+    const prevTab = activeTabRef.current;
+    if (nextTab === prevTab) return;
+    pushBackHandler(() => {
+      setActiveTab(prevTab);
+    });
+    setActiveTab(nextTab);
+  }, []);
 
   const garments = useLiveQuery(() => db.garments.orderBy('createdAt').reverse().toArray(), []) ?? [];
   const outfits = useLiveQuery(() => db.outfits.orderBy('createdAt').reverse().toArray(), []) ?? [];
@@ -145,7 +157,7 @@ export default function App() {
   const handleCompleteOnboarding = (action?: 'palette' | 'add') => {
     handleUpdateSettings({ ...settings, onboardingCompleted: true });
     if (action === 'palette') {
-      setActiveTab('palette');
+      navigateToTab('palette');
     } else if (action === 'add') {
       setShowAddModal(true);
     }
@@ -154,7 +166,7 @@ export default function App() {
   return (
     <AppShell
       activeTab={activeTab}
-      onTabChange={setActiveTab}
+      onTabChange={navigateToTab}
       onOpenAdd={() => setShowAddModal(true)}
       settings={settings}
       onToggleAIPaused={handleToggleAIPaused}
@@ -166,7 +178,7 @@ export default function App() {
         lastSyncedAt: cloudSync.lastSyncedAt,
         pendingChanges: cloudSync.pendingChanges,
         onSyncNow: () => void cloudSync.syncNow(),
-        onOpenSettings: () => setActiveTab('settings'),
+        onOpenSettings: () => navigateToTab('settings'),
       }}
     >
       {activeTab === 'wardrobe' && (
@@ -188,7 +200,7 @@ export default function App() {
           <ColorPaletteStudio
             colorProfile={colorProfile}
             settings={settings}
-            onGoSettings={() => setActiveTab('settings')}
+            onGoSettings={() => navigateToTab('settings')}
           />
         )}
 
@@ -247,7 +259,7 @@ export default function App() {
           onClose={() => setShowAddModal(false)}
           onSaved={(count) => {
             setShowAddModal(false);
-            setActiveTab('wardrobe');
+            navigateToTab('wardrobe');
             setToast(`Added ${count} garment${count === 1 ? '' : 's'} to your closet.`);
           }}
         />

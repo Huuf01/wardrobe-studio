@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Sparkles, LayoutGrid, Bookmark } from 'lucide-react';
+import { pushBackHandler } from '../../services/navigation/backStack';
 import type {
   AISettings,
   ColorProfile,
@@ -35,6 +36,28 @@ export function OutfitsHub({
   onSavedToast,
 }: OutfitsHubProps) {
   const [subTab, setSubTab] = useState<OutfitsSubTab>('suggestions');
+  const subTabRef = useRef<OutfitsSubTab>(subTab);
+  subTabRef.current = subTab;
+  const backDisposersRef = useRef<(() => void)[]>([]);
+
+  const navigateToSubTab = useCallback((next: OutfitsSubTab) => {
+    const prev = subTabRef.current;
+    if (next === prev) return;
+    const dispose = pushBackHandler(() => {
+      setSubTab(prev);
+    });
+    backDisposersRef.current.push(dispose);
+    setSubTab(next);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      for (const dispose of backDisposersRef.current) {
+        dispose();
+      }
+      backDisposersRef.current = [];
+    };
+  }, []);
   const [builderDraft, setBuilderDraft] = useState<{
     outfitId?: string;
     name?: string;
@@ -55,7 +78,7 @@ export function OutfitsHub({
 
         <div className="inline-flex max-w-full overflow-x-auto no-scrollbar p-1 rounded-full bg-[#EFE9DF] border border-[#E3DBD0] self-start sm:self-auto">
           <button
-            onClick={() => setSubTab('suggestions')}
+            onClick={() => navigateToSubTab('suggestions')}
             className={`inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap cursor-pointer ${
               subTab === 'suggestions'
                 ? 'bg-[#5F6857] text-[#FAF7F2] shadow-xs'
@@ -66,7 +89,7 @@ export function OutfitsHub({
             Suggestions
           </button>
           <button
-            onClick={() => setSubTab('builder')}
+            onClick={() => navigateToSubTab('builder')}
             className={`inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap cursor-pointer ${
               subTab === 'builder'
                 ? 'bg-[#5F6857] text-[#FAF7F2] shadow-xs'
@@ -78,7 +101,7 @@ export function OutfitsHub({
             <span className="hidden sm:inline">Outfit Builder</span>
           </button>
           <button
-            onClick={() => setSubTab('saved')}
+            onClick={() => navigateToSubTab('saved')}
             className={`inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap cursor-pointer ${
               subTab === 'saved'
                 ? 'bg-[#5F6857] text-[#FAF7F2] shadow-xs'
@@ -104,7 +127,7 @@ export function OutfitsHub({
               name: title,
               seasons: season ? [season] : undefined,
             });
-            setSubTab('builder');
+            navigateToSubTab('builder');
           }}
           onSavedToast={onSavedToast}
         />
@@ -134,7 +157,7 @@ export function OutfitsHub({
               occasion: o.occasion,
               stylingNotes: o.stylingNotes,
             });
-            setSubTab('builder');
+            navigateToSubTab('builder');
           }}
         />
       )}

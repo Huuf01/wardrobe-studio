@@ -1,4 +1,5 @@
 import { useEffect, useRef, type RefObject } from 'react';
+import { pushBackHandler } from '../services/navigation/backStack';
 
 const FOCUSABLE_SELECTOR = [
   'a[href]',
@@ -88,8 +89,12 @@ export function useDialogA11y({ open, onClose, containerRef }: UseDialogA11yOpti
       }
     };
 
+    // Register hardware/browser Back button handler to close this dialog
+    const disposeBack = pushBackHandler(() => onCloseRef.current());
+
     document.addEventListener('keydown', handleKeyDown, true);
     return () => {
+      disposeBack();
       cancelAnimationFrame(raf);
       document.removeEventListener('keydown', handleKeyDown, true);
       if (previouslyFocused && document.contains(previouslyFocused)) {
