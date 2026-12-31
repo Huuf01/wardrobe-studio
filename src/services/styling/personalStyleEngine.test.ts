@@ -4,6 +4,7 @@ import { SEASON_12_PRESETS, presetToColorProfile } from '../../data/seasons12';
 import {
   createEmptyPersonalStyle,
   extractGapTraits,
+  extractOutfitTraits,
   getPersonalStyleConfidence,
   getPersonalStyleMaturity,
   recordGapFeedback,
@@ -215,5 +216,13 @@ describe('Personal Style Bayesian learning engine', () => {
     });
     expect(gaps.length).toBeGreaterThan(0);
     expect(gaps.length).toBeLessThanOrEqual(10);
+  });
+
+  it('maps 6-tier dress codes accurately in dominant outfit formality extraction', () => {
+    const bizShirt = makeGarment({ id: 'bs-1', name: 'White Dress Shirt', category: 'shirts', subcategory: 'Dress Shirt', formality: 'business' });
+    const smartTrousers = makeGarment({ id: 'st-1', name: 'Chinos', category: 'pants', subcategory: 'Chinos', formality: 'smart_casual' });
+    const traits = extractOutfitTraits([bizShirt, smartTrousers], softAutumn);
+    expect(traits).toContain('form:business');
+    expect(traits).not.toContain('form:formal');
   });
 });

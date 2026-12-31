@@ -8,6 +8,7 @@ import { renderTintedTemplateDataUrl } from '../../services/image/recolorTemplat
 
 interface GapGarmentPreviewProps {
   gapId: string;
+  visualTemplateKey?: string;
   category: ClothingCategory;
   subcategory: string;
   recommendedCut: CutLength;
@@ -37,9 +38,13 @@ type SilhouetteKind =
   | 'shirt'
   | 'tshirt'
   | 'trousers'
+  | 'skirt'
+  | 'dress'
   | 'loafer'
   | 'sneaker'
-  | 'tote';
+  | 'tote'
+  | 'belt'
+  | 'scarf';
 
 function pickSilhouette(category: ClothingCategory, subcategory: string): SilhouetteKind {
   const sub = subcategory.toLowerCase();
@@ -57,17 +62,26 @@ function pickSilhouette(category: ClothingCategory, subcategory: string): Silhou
   }
   if (category === 'shirts') return 'shirt';
   if (category === 'tshirts_tops') return 'tshirt';
+  if (category === 'dresses') return 'dress';
+  if (category === 'shorts_skirts' && (sub.includes('skirt') || sub.includes('skort'))) {
+    return 'skirt';
+  }
   if (category === 'pants' || category === 'shorts_skirts') return 'trousers';
   if (category === 'shoes') {
     if (sub.includes('sneaker')) return 'sneaker';
     return 'loafer';
   }
   if (category === 'bags') return 'tote';
+  if (category === 'accessories') {
+    if (sub.includes('belt')) return 'belt';
+    if (sub.includes('scarf')) return 'scarf';
+  }
   return 'sweater';
 }
 
 export function GapGarmentPreview({
   gapId,
+  visualTemplateKey,
   category,
   subcategory,
   recommendedCut,
@@ -78,10 +92,15 @@ export function GapGarmentPreview({
   hideSwatchDot = false,
 }: GapGarmentPreviewProps) {
   const gradId = useId().replace(/:/g, '');
-  const templateKey = gapId.replace(/^gap-/, '');
+  const templateKey = visualTemplateKey ?? gapId.replace(/^gap-/, '');
+  const isSvgOnly = templateKey.startsWith('svg-');
   const [tintedUrl, setTintedUrl] = useState<string | null>(null);
 
   useEffect(() => {
+    if (isSvgOnly) {
+      setTintedUrl(null);
+      return;
+    }
     let active = true;
     setTintedUrl(null);
     renderTintedTemplateDataUrl(templateKey, hex, '#F2ECE3')
@@ -94,7 +113,7 @@ export function GapGarmentPreview({
     return () => {
       active = false;
     };
-  }, [templateKey, hex]);
+  }, [templateKey, hex, isSvgOnly]);
 
   const kind = pickSilhouette(category, subcategory);
   const dark = shadeHex(hex, -28);
@@ -311,6 +330,60 @@ export function GapGarmentPreview({
               strokeLinejoin="round"
             />
             <circle cx="80" cy="66" r="2.2" fill="#C9A86A" />
+          </g>
+        )}
+
+        {kind === 'skirt' && (
+          <g>
+            <path
+              d="M54 28 L106 28 L124 134 L36 134 Z"
+              fill={`url(#${gradId})`}
+              stroke={stroke}
+              strokeWidth="1.4"
+              strokeLinejoin="round"
+            />
+            <rect x="53" y="25" width="54" height="8" rx="2" fill={dark} fillOpacity="0.35" stroke={stroke} strokeWidth="1" />
+            {recommendedCut === 'pleated' && (
+              <g stroke={stroke} strokeOpacity="0.28" strokeWidth="1">
+                <line x1="65" y1="34" x2="54" y2="132" />
+                <line x1="80" y1="34" x2="80" y2="132" />
+                <line x1="95" y1="34" x2="106" y2="132" />
+              </g>
+            )}
+          </g>
+        )}
+
+        {kind === 'dress' && (
+          <g>
+            <path
+              d="M60 20 L68 42 L92 42 L100 20 L108 24 L98 64 L118 140 L42 140 L62 64 L52 24 Z"
+              fill={`url(#${gradId})`}
+              stroke={stroke}
+              strokeWidth="1.4"
+              strokeLinejoin="round"
+            />
+            <line x1="61" y1="64" x2="99" y2="64" stroke={stroke} strokeOpacity="0.45" strokeWidth="1.4" />
+          </g>
+        )}
+
+        {kind === 'belt' && (
+          <g>
+            <ellipse cx="80" cy="82" rx="50" ry="22" fill="none" stroke={`url(#${gradId})`} strokeWidth="12" />
+            <ellipse cx="80" cy="82" rx="50" ry="22" fill="none" stroke={stroke} strokeWidth="1.2" opacity="0.55" />
+            <rect x="70" y="96" width="20" height="16" rx="3" fill="none" stroke="#B7A98B" strokeWidth="3.5" />
+          </g>
+        )}
+
+        {kind === 'scarf' && (
+          <g>
+            <path
+              d="M46 38 Q80 24 114 38 Q124 58 106 68 L98 136 L76 136 L82 72 L62 72 L56 126 L36 126 L44 64 Q36 52 46 38 Z"
+              fill={`url(#${gradId})`}
+              stroke={stroke}
+              strokeWidth="1.4"
+              strokeLinejoin="round"
+            />
+            <path d="M46 64 Q80 78 110 62" fill="none" stroke={dark} strokeOpacity="0.3" strokeWidth="2" />
           </g>
         )}
       </svg>

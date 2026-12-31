@@ -305,6 +305,7 @@ export function GapAnalysisView({
                 >
                   <GapGarmentPreview
                     gapId={gap.id}
+                    visualTemplateKey={gap.visualTemplateKey}
                     category={gap.category}
                     subcategory={gap.subcategory}
                     recommendedCut={gap.recommendedCut}
@@ -373,6 +374,7 @@ export function GapAnalysisView({
           pairedItems={selectedGap.pairsWithIds
             .map((id) => garmentById.get(id))
             .filter((g): g is GarmentItem => Boolean(g))}
+          garmentById={garmentById}
           saved={wishlist.some((w) => w.id === selectedGap.id)}
           liked={personalStyle.likedGapIds.includes(selectedGap.id)}
           onClose={() => setSelectedGapId(null)}

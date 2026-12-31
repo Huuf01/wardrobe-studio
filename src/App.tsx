@@ -208,6 +208,7 @@ export default function App() {
           <OutfitsHub
             garments={garments}
             outfits={outfits}
+            plannedDays={plannedDays}
             colorProfile={colorProfile}
             settings={settings}
             personalStyle={personalStyle}
@@ -268,7 +269,6 @@ export default function App() {
       {selectedGarment && (
         <GarmentDetailDrawer
           item={selectedGarment}
-          colorProfile={colorProfile}
           settings={settings}
           onClose={() => setSelectedGarmentId(null)}
         />

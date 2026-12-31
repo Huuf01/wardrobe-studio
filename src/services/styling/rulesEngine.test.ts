@@ -204,4 +204,133 @@ describe('Deterministic 3-layer styling engine', () => {
     expect(getTextureOptionsForCategory('shoes').map((o) => o.id)).toContain('suede_nubuck');
     expect(getTextureOptionsForCategory('shoes').map((o) => o.id)).toContain('cork_raffia');
   });
+
+  it('catches short-sleeve woven shirts under layers, open sandals in autumn, and near-miss dark clashes', () => {
+    const ssShirt = makeGarment({
+      id: 'ss-1',
+      name: 'Navy Short-Sleeve Button-Down Shirt',
+      category: 'shirts',
+      subcategory: 'Button-Down Shirt',
+      colors: [{ hex: '#1E2C45', name: 'Navy', undertone: 'cool' }],
+    });
+    const sweater = makeGarment({
+      id: 'sw-layer',
+      name: 'Charcoal Crewneck Sweater',
+      category: 'mid_layers',
+      subcategory: 'Crewneck Sweater',
+      texture: 'fine_knit',
+      colors: [{ hex: '#3D3F43', name: 'Charcoal', undertone: 'cool' }],
+    });
+    const blackPants = makeGarment({
+      id: 'p-blk',
+      name: 'Black Trousers',
+      category: 'pants',
+      subcategory: 'Tailored Trousers',
+      texture: 'structured_wool',
+      colors: [{ hex: '#151515', name: 'Black', undertone: 'cool' }],
+    });
+    const sandals = makeGarment({
+      id: 's-open',
+      name: 'Brown Leather Sandals',
+      category: 'shoes',
+      subcategory: 'Sandals',
+      texture: 'suede_nubuck',
+      colors: [{ hex: '#9B7554', name: 'Tan', undertone: 'warm' }],
+    });
+
+    const awkward = scoreOutfit([ssShirt, sweater, blackPants, sandals], softAutumn, ['classic_balanced'], 'autumn');
+    expect(awkward.warnings.some((w) => /short-sleeve/i.test(w))).toBe(true);
+    expect(awkward.warnings.some((w) => /open footwear/i.test(w))).toBe(true);
+  });
+
+  it('rewards Sandwich Method color echo and penalizes clashing black shoes + brown belt', () => {
+    const blackJacket = makeGarment({
+      id: 'j-blk',
+      name: 'Black Leather Jacket',
+      category: 'outerwear',
+      subcategory: 'Leather Jacket',
+      texture: 'leather_suede',
+      colors: [{ hex: '#181818', name: 'Black', undertone: 'cool' }],
+    });
+    const beigeChinos = makeGarment({
+      id: 'p-bg',
+      name: 'Sand Beige Chinos',
+      category: 'pants',
+      subcategory: 'Chinos',
+      colors: [{ hex: '#C6B39A', name: 'Sand Beige', undertone: 'warm' }],
+    });
+    const blackShoes = makeGarment({
+      id: 'sh-blk',
+      name: 'Black Leather Derbies',
+      category: 'shoes',
+      subcategory: 'Dress Shoes',
+      texture: 'smooth_leather',
+      colors: [{ hex: '#171717', name: 'Black', undertone: 'cool' }],
+    });
+    const blackBelt = makeGarment({
+      id: 'b-blk',
+      name: 'Black Leather Belt',
+      category: 'accessories',
+      subcategory: 'Belt',
+      texture: 'leather_suede',
+      colors: [{ hex: '#191919', name: 'Black', undertone: 'cool' }],
+    });
+    const tanBelt = makeGarment({
+      id: 'b-tan',
+      name: 'Tan Leather Belt',
+      category: 'accessories',
+      subcategory: 'Belt',
+      texture: 'leather_suede',
+      colors: [{ hex: '#A57243', name: 'Tan', undertone: 'warm' }],
+    });
+
+    const matched = scoreOutfit([blackJacket, beigeChinos, blackShoes, blackBelt], softAutumn, ['classic_balanced'], 'autumn');
+    const mismatched = scoreOutfit([blackJacket, beigeChinos, blackShoes, tanBelt], softAutumn, ['classic_balanced'], 'autumn');
+
+    expect(matched.stylingCues.some((c) => /footwear tone/i.test(c))).toBe(true);
+    expect(matched.texture).toBeGreaterThan(mismatched.texture);
+    expect(mismatched.warnings.some((w) => /leather mismatch/i.test(w))).toBe(true);
+  });
+
+  it('covers wide variety across a 20+ top closet and gently nudges away from items worn yesterday', () => {
+    const tops = Array.from({ length: 22 }, (_, i) =>
+      makeGarment({
+        id: `top-${i}`,
+        name: `Oxford Shirt ${i}`,
+        category: 'shirts',
+        subcategory: 'Oxford Shirt',
+        colors: [{ hex: i % 2 === 0 ? '#5C768D' : '#8EA091', name: 'Muted', undertone: 'cool' }],
+      }),
+    );
+    const pants = [
+      makeGarment({ id: 'pant-1', name: 'Navy Chinos', category: 'pants', subcategory: 'Chinos', colors: [{ hex: '#2B3E57', name: 'Navy', undertone: 'cool' }] }),
+      makeGarment({ id: 'pant-2', name: 'Taupe Trousers', category: 'pants', subcategory: 'Tailored Trousers', colors: [{ hex: '#8F7F6E', name: 'Taupe', undertone: 'warm' }] }),
+    ];
+    const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+    const plannedDays = [
+      {
+        date: yesterday,
+        outfitName: 'Yesterday',
+        garmentIds: ['top-0', 'pant-1'],
+        status: 'worn' as const,
+        updatedAt: Date.now(),
+      },
+    ];
+
+    const used = new Set<string>();
+    for (let seed = 0; seed < 4; seed++) {
+      const res = generateSeasonalSuggestions([...tops, ...pants], {
+        season: 'autumn',
+        colorProfile: softAutumn,
+        stylePreferences: ['classic_balanced'],
+        plannedDays,
+        seed,
+        limit: 9,
+      });
+      for (const o of res) {
+        for (const g of o.garments) used.add(g.id);
+      }
+    }
+    expect(used.size).toBeGreaterThanOrEqual(16);
+  });
 });

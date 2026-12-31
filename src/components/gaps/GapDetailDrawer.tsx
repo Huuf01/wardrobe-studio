@@ -41,6 +41,7 @@ function PairThumb({ item }: { item: GarmentItem }) {
 interface GapDetailDrawerProps {
   gap: WardrobeGapRecommendation;
   pairedItems: GarmentItem[];
+  garmentById?: Map<string, GarmentItem>;
   saved: boolean;
   liked: boolean;
   onClose: () => void;
@@ -52,6 +53,7 @@ interface GapDetailDrawerProps {
 export function GapDetailDrawer({
   gap,
   pairedItems,
+  garmentById,
   saved,
   liked,
   onClose,
@@ -63,6 +65,18 @@ export function GapDetailDrawer({
   const titleId = useId();
   const dialogRef = useRef<HTMLElement>(null);
   useDialogA11y({ open: true, onClose, containerRef: dialogRef });
+
+  const unlockedRows =
+    garmentById && gap.unlockedOutfits && gap.unlockedOutfits.length > 0
+      ? gap.unlockedOutfits
+          .map((ids) =>
+            ids
+              .map((id) => garmentById.get(id))
+              .filter((g): g is GarmentItem => Boolean(g)),
+          )
+          .filter((items) => items.length > 0)
+          .slice(0, 3)
+      : [];
 
   return (
     <div
@@ -110,6 +124,7 @@ export function GapDetailDrawer({
           <div className="max-w-[260px] mx-auto">
             <GapGarmentPreview
               gapId={gap.id}
+              visualTemplateKey={gap.visualTemplateKey}
               category={gap.category}
               subcategory={gap.subcategory}
               recommendedCut={gap.recommendedCut}
@@ -147,7 +162,38 @@ export function GapDetailDrawer({
             {gap.rationale}
           </p>
 
-          {pairedItems.length > 0 && (
+          {unlockedRows.length > 0 ? (
+            <div className="space-y-2">
+              <p className="text-[11px] uppercase tracking-wider font-medium text-[#6A6459]">
+                Unlocks These Outfits
+              </p>
+              <div className="space-y-2">
+                {unlockedRows.map((items, idx) => (
+                  <div
+                    key={`${gap.id}-unlock-${idx}`}
+                    className="flex items-center gap-1.5 p-2 rounded-2xl bg-white border border-[#E3DBD0] overflow-x-auto no-scrollbar"
+                  >
+                    <GapGarmentPreview
+                      gapId={gap.id}
+                      visualTemplateKey={gap.visualTemplateKey}
+                      category={gap.category}
+                      subcategory={gap.subcategory}
+                      recommendedCut={gap.recommendedCut}
+                      recommendedTexture={gap.recommendedTexture}
+                      hex={gap.suggestedColor.hex}
+                      alt={gap.headline}
+                      hideSwatchDot
+                      className="w-11 h-11 rounded-xl border border-[#5F6857]/40 shrink-0"
+                    />
+                    <span className="text-[10px] text-[#8E8577] shrink-0">+</span>
+                    {items.map((p) => (
+                      <PairThumb key={`${gap.id}-${idx}-${p.id}`} item={p} />
+                    ))}
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : pairedItems.length > 0 ? (
             <div className="space-y-2">
               <p className="text-[11px] uppercase tracking-wider font-medium text-[#6A6459]">
                 Pairs With
@@ -158,7 +204,7 @@ export function GapDetailDrawer({
                 ))}
               </div>
             </div>
-          )}
+          ) : null}
         </div>
 
         {/* Sticky Footer Actions */}

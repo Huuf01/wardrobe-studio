@@ -16,6 +16,7 @@ import {
   type Formality,
   type GarmentItem,
   type Outfit,
+  type PlannedDay,
   type Season,
 } from '../../types/wardrobe';
 import {
@@ -38,6 +39,7 @@ import { addOutfit } from '../../db/database';
 
 interface OutfitSuggestionsViewProps {
   garments: GarmentItem[];
+  plannedDays?: PlannedDay[];
   colorProfile: ColorProfile | null;
   settings: AISettings;
   personalStyle: PersonalStyleProfile;
@@ -48,6 +50,7 @@ interface OutfitSuggestionsViewProps {
 
 export function OutfitSuggestionsView({
   garments,
+  plannedDays = [],
   colorProfile,
   settings,
   personalStyle,
@@ -75,11 +78,12 @@ export function OutfitSuggestionsView({
         colorProfile,
         stylePreferences: settings.stylePreferences,
         personalStyle,
+        plannedDays,
         dismissedSignatures: dismissed,
         seed,
         limit: 9,
       }),
-    [activeGarments, season, occasion, anchorId, colorProfile, settings.stylePreferences, personalStyle, dismissed, seed],
+    [activeGarments, season, occasion, anchorId, colorProfile, settings.stylePreferences, personalStyle, plannedDays, dismissed, seed],
   );
 
   const selectedSuggestion = useMemo(

@@ -7,6 +7,8 @@ import {
   type GarmentColor,
   type GarmentPattern,
   type Season,
+  type SleeveLength,
+  type ThermalWeight,
   type VolumeFit,
 } from '../../types/wardrobe';
 
@@ -16,6 +18,8 @@ export interface GarmentAIAnalysis {
   subcategory: string;
   volumeFit: VolumeFit;
   cutLength: CutLength;
+  sleeveLength?: SleeveLength;
+  thermalWeight?: ThermalWeight;
   texture: FabricTexture;
   pattern: GarmentPattern;
   seasons: Season[];
@@ -61,6 +65,8 @@ Return ONLY a strict JSON object with these exact keys:
   "subcategory": "Specific type matching the category (e.g. Overshirt, Leather Jacket, Oxford Shirt, Crewneck Sweater, Blazer, Tailored Trousers, Mini Skirt, Loafers & Moccasins)",
   "volumeFit": one of ["fitted","tailored","regular","relaxed","oversized"],
   "cutLength": one of ["cropped","standard","long","slim","straight","tapered","wide_leg","flared","a_line","pencil_straight","pleated","wrap","short","mid_thigh","knee_length","mini","midi","maxi","small","medium","large","na"],
+  "sleeveLength": one of ["sleeveless","short","long","na"],
+  "thermalWeight": integer 1 (ultralight linen/silk/tank) to 5 (heavy wool coat/puffer),
   "texture": one of ["cotton_jersey","denim","chunky_knit","fine_knit","linen","silk_satin","structured_wool","leather_suede","fleece_sweat","synthetic_tech","smooth_leather","suede_nubuck","patent_leather","canvas_textile","satin_velvet","mesh_knit","rubber_synthetic","cork_raffia","other"],
   "pattern": one of ["solid","striped","plaid_check","animal_print","floral","polka_dot","geometric","houndstooth_herringbone","graphic","textured_ribbed"],
   "seasons": array containing 1 to 4 of ["spring","summer","autumn","winter"],

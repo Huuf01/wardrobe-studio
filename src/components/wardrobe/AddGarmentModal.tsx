@@ -34,6 +34,8 @@ import {
   type GarmentPattern,
   type ImageDisplayMode,
   type Season,
+  type SleeveLength,
+  type ThermalWeight,
   type VolumeFit,
 } from '../../types/wardrobe';
 import {
@@ -77,6 +79,8 @@ interface DraftGarment {
   volumeFit: VolumeFit;
   cutLength: CutLength;
   rise?: BottomRise;
+  sleeveLength?: SleeveLength;
+  thermalWeight?: ThermalWeight;
   texture: FabricTexture;
   pattern: GarmentPattern;
   seasons: Season[];
@@ -224,6 +228,8 @@ export function AddGarmentModal({ settings, onClose, onSaved }: AddGarmentModalP
               subcategory: aiMeta.subcategory || CATEGORY_MAP[detectedCategory].subcategories[0],
               volumeFit: aiMeta.volumeFit || 'regular',
               cutLength: aiMeta.cutLength || 'standard',
+              sleeveLength: aiMeta.sleeveLength,
+              thermalWeight: aiMeta.thermalWeight,
               texture: aiMeta.texture || 'cotton_jersey',
               pattern: aiMeta.pattern || 'solid',
               seasons:
@@ -357,6 +363,8 @@ export function AddGarmentModal({ settings, onClose, onSaved }: AddGarmentModalP
         subcategory: aiMeta.subcategory || CATEGORY_MAP[cat].subcategories[0],
         volumeFit: aiMeta.volumeFit || draft.volumeFit,
         cutLength: aiMeta.cutLength || draft.cutLength,
+        sleeveLength: aiMeta.sleeveLength ?? draft.sleeveLength,
+        thermalWeight: aiMeta.thermalWeight ?? draft.thermalWeight,
         texture: aiMeta.texture || draft.texture,
         pattern: aiMeta.pattern || draft.pattern,
         seasons: aiMeta.seasons?.length ? aiMeta.seasons : draft.seasons,
@@ -408,6 +416,8 @@ export function AddGarmentModal({ settings, onClose, onSaved }: AddGarmentModalP
             d.category === 'pants' || d.category === 'shorts_skirts'
               ? d.rise
               : undefined,
+          sleeveLength: d.sleeveLength,
+          thermalWeight: d.thermalWeight,
           texture: d.texture,
           pattern: d.pattern,
           seasons: d.seasons,

@@ -22,7 +22,6 @@ import {
   type AISettings,
   type BottomRise,
   type ClothingCategory,
-  type ColorProfile,
   type CutLength,
   type FabricTexture,
   type Formality,
@@ -33,7 +32,7 @@ import {
   type Season,
   type VolumeFit,
 } from '../../types/wardrobe';
-import { deleteGarment, saveColorProfile, updateGarment } from '../../db/database';
+import { deleteGarment, updateGarment } from '../../db/database';
 import { normalizeGarmentAIAnalysis } from '../../services/ai/normalize';
 import {
   analyzeGarmentWithAI,
@@ -43,7 +42,6 @@ import {
 } from '../../services/ai';
 import { makeThumbnailBlob } from '../../services/image/studioCanvas';
 import {
-  evaluatePaletteMatch,
   inferUndertone,
   nearestColorName,
 } from '../../services/color/cielab';
@@ -52,14 +50,12 @@ import { useDialogA11y } from '../../hooks/useDialogA11y';
 
 interface GarmentDetailDrawerProps {
   item: GarmentItem;
-  colorProfile: ColorProfile | null;
   settings: AISettings;
   onClose: () => void;
 }
 
 export function GarmentDetailDrawer({
   item,
-  colorProfile,
   settings,
   onClose,
 }: GarmentDetailDrawerProps) {
@@ -81,7 +77,6 @@ export function GarmentDetailDrawer({
   const [originalBlob, setOriginalBlob] = useState<Blob>(item.originalBlob);
   const [cutoutBlob, setCutoutBlob] = useState<Blob | undefined>(item.cutoutBlob);
   const [aiFlatlayBlob, setAiFlatlayBlob] = useState<Blob | undefined>(item.aiFlatlayBlob);
-  const [paletteAddedMsg, setPaletteAddedMsg] = useState<string | null>(null);
   const [busyMsg, setBusyMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -118,11 +113,6 @@ export function GarmentDetailDrawer({
     (imageMode === 'offline_cutout' && cutoutBlob) ||
     originalBlob;
   const previewUrl = useBlobUrl(previewBlob);
-
-  const paletteMatch = useMemo(
-    () => evaluatePaletteMatch(colors, colorProfile, category),
-    [colors, colorProfile, category],
-  );
 
   const showFit = showFitForCategory(category);
   const cutOptions = getCutOptionsForGarment(category, subcategory);
@@ -206,28 +196,6 @@ export function GarmentDetailDrawer({
       setErrorMsg(err instanceof Error ? err.message : 'AI flat-lay failed.');
     } finally {
       setBusyMsg(null);
-    }
-  };
-
-  const handleAddColorToPalette = async (target: 'neutrals' | 'bestColors') => {
-    if (!colorProfile || colors.length === 0) return;
-    const primary = colors[0];
-    const exists = colorProfile[target].some(
-      (sw) => sw.hex.toUpperCase() === primary.hex.toUpperCase(),
-    );
-    try {
-      if (!exists) {
-        await saveColorProfile({
-          ...colorProfile,
-          [target]: [...colorProfile[target], { hex: primary.hex.toUpperCase(), name: primary.name }],
-        });
-      }
-      setPaletteAddedMsg(
-        `Added ${primary.name} (${primary.hex}) to ${target === 'neutrals' ? 'Core Neutrals' : 'Best Colors'}.`,
-      );
-      setTimeout(() => setPaletteAddedMsg(null), 3000);
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to update color palette.');
     }
   };
 
@@ -348,61 +316,6 @@ export function GarmentDetailDrawer({
               </p>
             )}
           </div>
-
-          {/* Palette Harmony Card */}
-          {colorProfile && paletteMatch.tier !== 'no_palette' && (
-            <div className="p-3.5 rounded-2xl bg-white border border-[#E5E0D7] space-y-2.5">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <p className="text-[11px] uppercase tracking-wider text-[#8A8277]">
-                    Palette Harmony • {colorProfile.seasonType}
-                  </p>
-                  <p className="text-sm font-medium mt-0.5">{paletteMatch.label}</p>
-                  {paletteMatch.matchedSwatchName && (
-                    <p className="text-xs text-[#686259]">
-                      Closest swatch: {paletteMatch.matchedSwatchName} (ΔE {paletteMatch.bestDistance})
-                    </p>
-                  )}
-                </div>
-                {paletteMatch.matchedSwatchHex ? (
-                  <span
-                    className="w-8 h-8 rounded-full border border-black/15 shrink-0"
-                    style={{ backgroundColor: paletteMatch.matchedSwatchHex }}
-                  />
-                ) : colors[0] ? (
-                  <span
-                    className="w-8 h-8 rounded-full border border-black/15 shrink-0"
-                    style={{ backgroundColor: colors[0].hex }}
-                  />
-                ) : null}
-              </div>
-
-              {colors[0] && (
-                <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-[#F0ECE4]">
-                  <span className="text-[11px] text-[#686259]">
-                    Looks great on you? Add {colors[0].name}:
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => void handleAddColorToPalette('neutrals')}
-                    className="px-2.5 py-1 rounded-lg bg-[#FAF9F6] border border-[#DED8CE] text-[11px] font-medium hover:bg-[#F2EFE9] cursor-pointer"
-                  >
-                    + Core Neutrals
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void handleAddColorToPalette('bestColors')}
-                    className="px-2.5 py-1 rounded-lg bg-[#FAF9F6] border border-[#DED8CE] text-[11px] font-medium hover:bg-[#F2EFE9] cursor-pointer"
-                  >
-                    + Best Colors
-                  </button>
-                </div>
-              )}
-              {paletteAddedMsg && (
-                <p className="text-[11px] text-[#34502A]">{paletteAddedMsg}</p>
-              )}
-            </div>
-          )}
 
           {/* Metadata Editor (no sizes, visual-only condition) */}
           <div className="space-y-4">

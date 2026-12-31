@@ -88,6 +88,10 @@ export type ColorUndertone = 'warm' | 'cool' | 'neutral';
 
 export type BottomRise = 'low' | 'mid' | 'high';
 
+export type SleeveLength = 'sleeveless' | 'short' | 'long' | 'na';
+
+export type ThermalWeight = 1 | 2 | 3 | 4 | 5;
+
 export type ImageDisplayMode = 'ai_flatlay' | 'offline_cutout' | 'original';
 
 export interface GarmentColor {
@@ -104,6 +108,8 @@ export interface GarmentItem {
   volumeFit: VolumeFit;
   cutLength: CutLength;
   rise?: BottomRise;
+  sleeveLength?: SleeveLength;
+  thermalWeight?: ThermalWeight;
   texture: FabricTexture;
   pattern: GarmentPattern;
   seasons: Season[];

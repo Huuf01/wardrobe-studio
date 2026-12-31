@@ -7,6 +7,7 @@ import type {
   Formality,
   GarmentItem,
   Outfit,
+  PlannedDay,
   Season,
 } from '../../types/wardrobe';
 import type { PersonalStyleProfile } from '../../services/styling/personalStyleEngine';
@@ -17,6 +18,7 @@ import { SavedOutfitsView } from './SavedOutfitsView';
 interface OutfitsHubProps {
   garments: GarmentItem[];
   outfits: Outfit[];
+  plannedDays?: PlannedDay[];
   colorProfile: ColorProfile | null;
   settings: AISettings;
   personalStyle: PersonalStyleProfile;
@@ -29,6 +31,7 @@ type OutfitsSubTab = 'suggestions' | 'builder' | 'saved';
 export function OutfitsHub({
   garments,
   outfits,
+  plannedDays = [],
   colorProfile,
   settings,
   personalStyle,
@@ -117,6 +120,7 @@ export function OutfitsHub({
       {subTab === 'suggestions' && (
         <OutfitSuggestionsView
           garments={garments}
+          plannedDays={plannedDays}
           colorProfile={colorProfile}
           settings={settings}
           personalStyle={personalStyle}

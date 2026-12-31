@@ -3,6 +3,8 @@ import {
   migrateLegacyCategory,
   type ClothingCategory,
   type FabricTexture,
+  type SleeveLength,
+  type ThermalWeight,
 } from '../../types/wardrobe';
 import type { GarmentAIAnalysis } from './prompts';
 
@@ -148,11 +150,24 @@ export function normalizeGarmentAIAnalysis(
 
   const texture = normalizeTexture(raw.texture, combined, category);
 
+const VALID_SLEEVES = new Set<SleeveLength>(['sleeveless', 'short', 'long', 'na']);
+
   const validSubcategories = CATEGORY_MAP[category].subcategories;
   const matchedSub =
     validSubcategories.find((s) => s.toLowerCase() === subcategory.toLowerCase()) ??
     validSubcategories.find((s) => combined.includes(s.toLowerCase().split(' / ')[0])) ??
     (subcategory || validSubcategories[0]);
+
+  const rawSleeve = typeof raw.sleeveLength === 'string' ? raw.sleeveLength.toLowerCase().trim() : '';
+  const sleeveLength = VALID_SLEEVES.has(rawSleeve as SleeveLength)
+    ? (rawSleeve as SleeveLength)
+    : undefined;
+
+  const rawWeight = Number(raw.thermalWeight);
+  const thermalWeight =
+    Number.isInteger(rawWeight) && rawWeight >= 1 && rawWeight <= 5
+      ? (rawWeight as ThermalWeight)
+      : undefined;
 
   return {
     ...raw,
@@ -160,5 +175,7 @@ export function normalizeGarmentAIAnalysis(
     category,
     subcategory: matchedSub,
     texture,
+    ...(sleeveLength ? { sleeveLength } : { sleeveLength: undefined }),
+    ...(thermalWeight ? { thermalWeight } : { thermalWeight: undefined }),
   };
 }

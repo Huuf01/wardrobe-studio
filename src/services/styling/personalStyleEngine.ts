@@ -135,10 +135,12 @@ function getDominantFormality(garments: GarmentItem[]): Formality {
   if (garments.length === 0) return 'casual';
   const sum = garments.reduce((acc, g) => acc + FORMALITY_RANK[g.formality], 0);
   const avg = sum / garments.length;
-  if (avg >= 2.5) return 'formal';
-  if (avg >= 1.6) return 'smart_casual';
-  if (avg >= 0.7) return 'casual';
-  return 'loungewear';
+  if (avg >= 4.5) return 'formal';
+  if (avg >= 3.5) return 'business';
+  if (avg >= 2.5) return 'smart_casual';
+  if (avg >= 1.5) return 'casual';
+  if (avg >= 0.6) return 'loungewear';
+  return 'sport';
 }
 
 /**
