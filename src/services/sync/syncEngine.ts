@@ -207,13 +207,20 @@ export function planDeltaSync(
         manifestChanged = true;
       } else if (rg.updatedAt > lg.updatedAt) {
         const downloadSlots: ('original' | 'cutout' | 'aiFlatlay' | 'thumbnail')[] = [];
-        // Download originalBlob when missing locally or when remote blobs are newer (e.g. rotated photo)
-        if (rg.blobs.original && (!lg.originalBlob || rg.blobUpdatedAt > lg.updatedAt)) {
+        // Skip re-downloading blobs when only metadata changed (blobUpdatedAt <= local updatedAt)
+        const blobsChanged = rg.blobUpdatedAt > lg.updatedAt;
+        if (rg.blobs.original && (!lg.originalBlob || blobsChanged)) {
           downloadSlots.push('original');
         }
-        if (rg.blobs.thumbnail) downloadSlots.push('thumbnail');
-        if (rg.blobs.cutout) downloadSlots.push('cutout');
-        if (rg.blobs.aiFlatlay) downloadSlots.push('aiFlatlay');
+        if (rg.blobs.thumbnail && (!lg.thumbnailBlob || blobsChanged)) {
+          downloadSlots.push('thumbnail');
+        }
+        if (rg.blobs.cutout && (!lg.cutoutBlob || blobsChanged)) {
+          downloadSlots.push('cutout');
+        }
+        if (rg.blobs.aiFlatlay && (!lg.aiFlatlayBlob || blobsChanged)) {
+          downloadSlots.push('aiFlatlay');
+        }
         downloadGarments.push({ record: rg, downloadSlots, existingLocal: lg });
         mergedGarments.push(rg);
       } else {
@@ -542,9 +549,22 @@ async function executeCloudSync(
         if (plan.putLocalColorProfile) {
           await db.colorProfiles.put(plan.putLocalColorProfile);
         }
-        await db.tombstones.clear();
-        if (plan.mergedManifest.tombstones.length > 0) {
-          await db.tombstones.bulkPut(plan.mergedManifest.tombstones);
+        // Merge current local tombstones instead of clear()+bulkPut() so in-flight
+        // deletions committed during async sync downloads are never wiped/resurrected.
+        const currentLocalTombstones = await db.tombstones.toArray();
+        const safeTombMap = new Map<string, SyncTombstone>();
+        for (const t of plan.mergedManifest.tombstones) {
+          safeTombMap.set(tombstoneKey(t.kind, t.id), t);
+        }
+        for (const t of currentLocalTombstones) {
+          const k = tombstoneKey(t.kind, t.id);
+          const prev = safeTombMap.get(k);
+          if (!prev || t.deletedAt >= prev.deletedAt) {
+            safeTombMap.set(k, t);
+          }
+        }
+        if (safeTombMap.size > 0) {
+          await db.tombstones.bulkPut(Array.from(safeTombMap.values()));
         }
       },
     );
@@ -555,7 +575,13 @@ async function executeCloudSync(
     }
   });
 
-  // 4. Delete obsolete remote blobs (best effort)
+  // 4. Write merged manifest FIRST so a network drop never leaves manifest.json
+  // pointing at already-deleted remote blobs (404 corruption).
+  if (plan.shouldWriteManifest) {
+    await adapter.writeJson(MANIFEST_PATH, plan.mergedManifest);
+  }
+
+  // 5. Delete obsolete remote blobs after manifest is safely persisted (best effort)
   let deletedRemote = 0;
   for (const path of plan.deleteRemoteBlobs) {
     try {
@@ -564,11 +590,6 @@ async function executeCloudSync(
     } catch (err) {
       console.warn(`Could not delete obsolete cloud file ${path}:`, err);
     }
-  }
-
-  // 5. Write merged manifest only when local contributed changes or manifest is new
-  if (plan.shouldWriteManifest) {
-    await adapter.writeJson(MANIFEST_PATH, plan.mergedManifest);
   }
 
   updateSyncSession({

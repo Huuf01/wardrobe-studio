@@ -1,6 +1,7 @@
 import { db } from '../../db/database';
 import type { GarmentColor } from '../../types/wardrobe';
 import { inferUndertone, nearestColorName, rgbToHex } from '../color/cielab';
+import { defringeCutoutEdges, enhanceGarmentLuminance } from './photoEnhance';
 
 export const STUDIO_BG_HEX = '#F2ECE3';
 export const ORIGINAL_MAX_DIM = 1280;
@@ -13,6 +14,13 @@ export interface OfflineProcessingResult {
   thumbnailBlob: Blob;
   extractedColors: GarmentColor[];
   usedBackgroundRemoval: boolean;
+}
+
+export function hasTransparentPixels(data: Uint8ClampedArray): boolean {
+  for (let i = 3; i < data.length; i += 4) {
+    if (data[i] < 250) return true;
+  }
+  return false;
 }
 
 /**
@@ -614,8 +622,11 @@ export async function rotateBlob90(blob: Blob, quality = 0.88): Promise<Blob> {
 }
 
 /**
- * Instant zero-ML import path (<0.1s per photo): downscales original,
- * centers it on a #F2ECE3 studio card, and extracts center-crop dominant colors.
+ * Instant zero-ML import path (<0.1s per photo):
+ * 1. Downscales untouched original (`originalBlob` is NEVER modified).
+ * 2. Extracts dominant colors from the untouched original (0 ΔE drift for CIEDE2000).
+ * 3. Applies safe, luminance-only exposure enhancement on a working copy for the
+ *    #F2ECE3 studio card (`cutoutBlob` + `thumbnailBlob`).
  */
 export async function processGarmentInstantFrame(
   file: Blob,
@@ -641,16 +652,43 @@ export async function processGarmentInstantFrame(
     extractedColors = [{ hex: '#888888', name: 'Slate Gray', undertone: 'neutral' }];
   }
 
-  const studioCanvas = renderStudioCardFromForeground(scaledOriginal, STUDIO_OUTPUT_SIZE);
-  const cutoutBlob = await compressCanvasToWebP(studioCanvas, 0.88);
+  // Work on a cloned canvas so originalBlob remains strictly untouched
+  const workingCanvas = document.createElement('canvas');
+  workingCanvas.width = scaledOriginal.width;
+  workingCanvas.height = scaledOriginal.height;
+  const wCtx = workingCanvas.getContext('2d');
+  let isTransparent = false;
+  if (wCtx) {
+    wCtx.drawImage(scaledOriginal, 0, 0);
+    const imgData = wCtx.getImageData(0, 0, workingCanvas.width, workingCanvas.height);
+    isTransparent = hasTransparentPixels(imgData.data);
+    enhanceGarmentLuminance(imgData.data, workingCanvas.width, workingCanvas.height);
+    wCtx.putImageData(imgData, 0, 0);
+  }
 
-  const thumbnailCanvas = document.createElement('canvas');
-  thumbnailCanvas.width = THUMBNAIL_SIZE;
-  thumbnailCanvas.height = THUMBNAIL_SIZE;
-  const tCtx = thumbnailCanvas.getContext('2d');
-  if (!tCtx) throw new Error('Canvas 2D context unavailable.');
-  tCtx.drawImage(studioCanvas, 0, 0, THUMBNAIL_SIZE, THUMBNAIL_SIZE);
-  const thumbnailBlob = await compressCanvasToWebP(thumbnailCanvas, 0.82);
+  let cutoutBlob: Blob;
+  let thumbnailBlob: Blob;
+  if (isTransparent) {
+    const studioCanvas = renderStudioCardFromForeground(
+      wCtx ? workingCanvas : scaledOriginal,
+      STUDIO_OUTPUT_SIZE,
+    );
+    cutoutBlob = await compressCanvasToWebP(studioCanvas, 0.88);
+
+    const thumbnailCanvas = document.createElement('canvas');
+    thumbnailCanvas.width = THUMBNAIL_SIZE;
+    thumbnailCanvas.height = THUMBNAIL_SIZE;
+    const tCtx = thumbnailCanvas.getContext('2d');
+    if (!tCtx) throw new Error('Canvas 2D context unavailable.');
+    tCtx.drawImage(studioCanvas, 0, 0, THUMBNAIL_SIZE, THUMBNAIL_SIZE);
+    thumbnailBlob = await compressCanvasToWebP(thumbnailCanvas, 0.82);
+  } else {
+    cutoutBlob = await compressCanvasToWebP(
+      wCtx ? workingCanvas : scaledOriginal,
+      0.88,
+    );
+    thumbnailBlob = await makeThumbnailBlob(cutoutBlob, THUMBNAIL_SIZE);
+  }
 
   return {
     originalBlob,
@@ -658,5 +696,40 @@ export async function processGarmentInstantFrame(
     thumbnailBlob,
     extractedColors,
     usedBackgroundRemoval: false,
+  };
+}
+
+/**
+ * Non-destructively enhances lighting/exposure on a garment photo (or existing
+ * transparent cutout) while preserving any alpha mask and never mutating the input blob.
+ */
+export async function enhanceGarmentBlob(sourceBlob: Blob): Promise<{
+  cutoutBlob: Blob;
+  thumbnailBlob: Blob;
+  applied: boolean;
+  reason: string;
+}> {
+  const img = await blobToImage(sourceBlob);
+  const working = drawImageScaled(img, STUDIO_OUTPUT_SIZE);
+  const ctx = working.getContext('2d');
+  if (!ctx) throw new Error('Canvas 2D context unavailable.');
+
+  const imageData = ctx.getImageData(0, 0, working.width, working.height);
+  const isTransparent = hasTransparentPixels(imageData.data);
+  defringeCutoutEdges(imageData.data, working.width, working.height);
+  const enh = enhanceGarmentLuminance(imageData.data, working.width, working.height);
+  ctx.putImageData(imageData, 0, 0);
+
+  const outputCanvas = isTransparent
+    ? renderStudioCardFromForeground(working, STUDIO_OUTPUT_SIZE)
+    : working;
+  const cutoutBlob = await compressCanvasToWebP(outputCanvas, 0.88);
+  const thumbnailBlob = await makeThumbnailBlob(cutoutBlob, THUMBNAIL_SIZE);
+
+  return {
+    cutoutBlob,
+    thumbnailBlob,
+    applied: enh.applied,
+    reason: enh.reason,
   };
 }

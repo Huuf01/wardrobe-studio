@@ -5,6 +5,8 @@ import {
   Sparkles,
   Loader2,
   Plus,
+  SunMedium,
+  RotateCcw,
 } from 'lucide-react';
 import {
   ALL_TEXTURE_OPTIONS,
@@ -40,7 +42,8 @@ import {
   getActiveImageEditProvider,
   getActiveVisionProvider,
 } from '../../services/ai';
-import { makeThumbnailBlob } from '../../services/image/studioCanvas';
+import { enhanceGarmentBlob, makeThumbnailBlob } from '../../services/image/studioCanvas';
+import { BeforeAfterSlider } from '../common/BeforeAfterSlider';
 import {
   inferUndertone,
   nearestColorName,
@@ -77,6 +80,8 @@ export function GarmentDetailDrawer({
   const [originalBlob, setOriginalBlob] = useState<Blob>(item.originalBlob);
   const [cutoutBlob, setCutoutBlob] = useState<Blob | undefined>(item.cutoutBlob);
   const [aiFlatlayBlob, setAiFlatlayBlob] = useState<Blob | undefined>(item.aiFlatlayBlob);
+  const [showCompare, setShowCompare] = useState(false);
+  const [enhanceNote, setEnhanceNote] = useState<string | null>(null);
   const [busyMsg, setBusyMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -188,12 +193,40 @@ export function GarmentDetailDrawer({
   const handleGenerateFlatLay = async () => {
     setBusyMsg('Cleaning photo…');
     setErrorMsg(null);
+    setEnhanceNote(null);
     try {
       const blob = await generateAIFlatLay(originalBlob, settings, category);
       setAiFlatlayBlob(blob);
       setImageMode('ai_flatlay');
+      setShowCompare(false);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'AI flat-lay failed.');
+    } finally {
+      setBusyMsg(null);
+    }
+  };
+
+  const handleEnhanceLighting = async () => {
+    setBusyMsg('Enhancing exposure…');
+    setErrorMsg(null);
+    setEnhanceNote(null);
+    try {
+      // Non-destructive: preserve originalBlob untouched; enhance exposure on copy
+      const res = await enhanceGarmentBlob(originalBlob);
+      setCutoutBlob(res.cutoutBlob);
+      setImageMode('offline_cutout');
+      setShowCompare(res.applied);
+      setEnhanceNote(
+        res.applied
+          ? 'Exposure lifted (true garment hue preserved).'
+          : res.reason === 'dark_garment_guard'
+            ? 'Kept dark tones rich to avoid washout.'
+            : res.reason === 'high_key_guard'
+              ? 'Kept light tones clean to avoid greying.'
+              : 'Lighting is already balanced.',
+      );
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Exposure enhancement failed.');
     } finally {
       setBusyMsg(null);
     }
@@ -224,14 +257,14 @@ export function GarmentDetailDrawer({
         className="w-full max-w-lg bg-[#FAF9F6] h-full border-l border-[#E5E0D7] shadow-2xl flex flex-col"
       >
         {/* Top bar */}
-        <div className="px-5 py-4 border-b border-[#E5E0D7] bg-white flex items-center justify-between">
-          <div>
+        <div className="px-5 py-4 border-b border-[#E5E0D7] bg-white flex items-center justify-between gap-3">
+          <div className="min-w-0 flex-1">
             <p className="text-[11px] uppercase tracking-[0.12em] text-[#5E584F]">
               {CATEGORY_MAP[category]?.label}
             </p>
             <h2
               id={titleId}
-              className="font-editorial text-2xl font-semibold leading-tight truncate max-w-[300px]"
+              className="font-editorial text-2xl font-semibold leading-tight truncate"
             >
               {name}
             </h2>
@@ -239,7 +272,7 @@ export function GarmentDetailDrawer({
           <button
             onClick={onClose}
             aria-label="Close garment details"
-            className="p-2 rounded-xl text-[#5E584F] hover:bg-[#F2EFE9] cursor-pointer"
+            className="shrink-0 p-2 rounded-xl text-[#5E584F] hover:bg-[#F2EFE9] cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -247,37 +280,50 @@ export function GarmentDetailDrawer({
 
         {/* Scrollable Content */}
         <div className="flex-1 overflow-y-auto p-5 space-y-5">
-          {/* Studio Preview controlled by Original | Cleaned toggle */}
+          {/* Studio Preview controlled by Original | Enhanced | Cleaned toggle */}
           <div className="space-y-2.5">
-            <div className="relative aspect-square rounded-2xl bg-[#F2ECE3] border border-[#E3DBD0] overflow-hidden studio-card-shadow">
-              {previewUrl && (
-                <img
-                  src={previewUrl}
-                  alt={name}
-                  className="w-full h-full object-contain"
-                />
-              )}
-              {busyMsg && (
-                <div className="absolute inset-0 bg-[#FAF7F2]/80 backdrop-blur-xs flex flex-col items-center justify-center gap-2">
-                  <Loader2 className="w-6 h-6 animate-spin text-[#5F6857]" />
-                  <span className="text-xs font-medium">{busyMsg}</span>
-                </div>
-              )}
-            </div>
+            {showCompare && cutoutBlob && imageMode === 'offline_cutout' ? (
+              <BeforeAfterSlider
+                originalBlob={originalBlob}
+                cleanedBlob={cutoutBlob}
+                cleanedLabel="Enhanced"
+                alt={name}
+              />
+            ) : (
+              <div className="relative aspect-square rounded-2xl bg-[#F2ECE3] border border-[#E3DBD0] overflow-hidden studio-card-shadow">
+                {previewUrl && (
+                  <img
+                    src={previewUrl}
+                    alt={name}
+                    className="w-full h-full object-contain"
+                  />
+                )}
+                {busyMsg && (
+                  <div className="absolute inset-0 bg-[#FAF7F2]/80 backdrop-blur-xs flex flex-col items-center justify-center gap-2">
+                    <Loader2 className="w-6 h-6 animate-spin text-[#5F6857]" />
+                    <span className="text-xs font-medium">{busyMsg}</span>
+                  </div>
+                )}
+              </div>
+            )}
 
-            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#EFECE6] border border-[#E5E0D7]">
+            <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-[#EFECE6] border border-[#E5E0D7]">
               {(
                 [
                   { id: 'original', label: 'Original', enabled: true },
+                  { id: 'offline_cutout', label: 'Enhanced', enabled: Boolean(cutoutBlob) },
                   { id: 'ai_flatlay', label: 'Cleaned', enabled: Boolean(aiFlatlayBlob) },
                 ] as const
               ).map((m) => (
                 <button
                   key={m.id}
                   disabled={!m.enabled}
-                  onClick={() => setImageMode(m.id)}
+                  onClick={() => {
+                    setImageMode(m.id);
+                    if (m.id !== 'offline_cutout') setShowCompare(false);
+                  }}
                   className={`py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer disabled:opacity-40 ${
-                    imageMode === m.id || (m.id === 'original' && imageMode !== 'ai_flatlay')
+                    imageMode === m.id
                       ? 'bg-white text-[#1F1D1A] shadow-xs'
                       : 'text-[#686259] hover:text-[#1F1D1A]'
                   }`}
@@ -288,6 +334,38 @@ export function GarmentDetailDrawer({
             </div>
 
             <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => void handleEnhanceLighting()}
+                disabled={Boolean(busyMsg)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-[#DED8CE] text-xs font-medium hover:bg-[#F5F2EC] cursor-pointer"
+              >
+                <SunMedium className="w-3.5 h-3.5 text-[#5F6857]" />
+                Enhance Exposure
+              </button>
+              {imageMode === 'offline_cutout' && cutoutBlob && (
+                <button
+                  type="button"
+                  onClick={() => setShowCompare((v) => !v)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-[#DED8CE] text-xs font-medium hover:bg-[#F5F2EC] cursor-pointer"
+                >
+                  {showCompare ? 'Hide Compare' : 'Compare'}
+                </button>
+              )}
+              {imageMode === 'offline_cutout' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setImageMode('original');
+                    setShowCompare(false);
+                    setEnhanceNote(null);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-[#DED8CE] text-xs font-medium text-[#686259] hover:bg-[#F5F2EC] cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  Revert
+                </button>
+              )}
               {activeVision && (
                 <button
                   onClick={() => void handleRunAIAutoTag()}
@@ -309,6 +387,12 @@ export function GarmentDetailDrawer({
                 </button>
               )}
             </div>
+
+            {enhanceNote && (
+              <p className="text-[11px] text-[#4F5848] bg-[#EEF3EC] border border-[#D4E0CE] rounded-xl px-3 py-1.5">
+                {enhanceNote}
+              </p>
+            )}
 
             {errorMsg && (
               <p className="text-xs text-[#9A422B] bg-[#FCF2EE] border border-[#E9C9BE] rounded-xl px-3 py-2">

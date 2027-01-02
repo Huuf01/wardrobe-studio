@@ -20,6 +20,13 @@ import { MobileInstallBanner } from './components/common/MobileInstallBanner';
 import { WardrobeGrid } from './components/wardrobe/WardrobeGrid';
 import { AddGarmentModal } from './components/wardrobe/AddGarmentModal';
 import { GarmentDetailDrawer } from './components/wardrobe/GarmentDetailDrawer';
+import { formatLocalDate } from './services/plan/wearStats';
+import {
+  getMorningDismissedDate,
+  shouldShowMorningOverlay,
+} from './services/plan/morningPicker';
+import { loadWeatherStore } from './services/plan/weatherService';
+import { MorningOutfitOverlay } from './components/plan/MorningOutfitOverlay';
 import {
   OnboardingModal,
   ONBOARDING_STEP_KEY,
@@ -79,6 +86,8 @@ export default function App() {
     shouldShowQuickGuideOnBoot(),
   );
   const [replayingGuide, setReplayingGuide] = useState(false);
+  const [morningOverlayClosed, setMorningOverlayClosed] = useState(false);
+  const [showManualMorning, setShowManualMorning] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const bgMigrationStartedRef = useRef(false);
   const overshirtMigrationRef = useRef(false);
@@ -98,6 +107,19 @@ export default function App() {
   const outfits = useLiveQuery(() => db.outfits.orderBy('createdAt').reverse().toArray(), []) ?? [];
   const plannedDays = useLiveQuery(() => db.plannedDays.toArray(), []) ?? [];
   const colorProfile = useLiveQuery(() => db.colorProfiles.get('primary'), []) ?? null;
+
+  const todayStr = formatLocalDate(new Date());
+  const todayPlanned = plannedDays.some((d) => d.date === todayStr);
+  const showAutoMorning =
+    !morningOverlayClosed &&
+    shouldShowMorningOverlay({
+      now: new Date(),
+      onboardingCompleted: settings.onboardingCompleted,
+      garmentsCount: garments.length,
+      todayPlanned,
+      dismissedDate: getMorningDismissedDate(),
+    });
+  const todayWeather = loadWeatherStore().todayForecast ?? null;
 
   const selectedGarment: GarmentItem | null =
     selectedGarmentId ? garments.find((g) => g.id === selectedGarmentId) ?? null : null;
@@ -225,6 +247,7 @@ export default function App() {
             colorProfile={colorProfile}
             settings={settings}
             onSavedToast={(msg) => setToast(msg)}
+            onOpenMorningOverlay={() => setShowManualMorning(true)}
           />
         )}
 
@@ -257,12 +280,28 @@ export default function App() {
       {showAddModal && (
         <AddGarmentModal
           settings={settings}
+          colorProfile={colorProfile}
           onClose={() => setShowAddModal(false)}
           onSaved={(count) => {
             setShowAddModal(false);
             navigateToTab('wardrobe');
             setToast(`Added ${count} garment${count === 1 ? '' : 's'} to your closet.`);
           }}
+        />
+      )}
+
+      {(showAutoMorning || showManualMorning) && (
+        <MorningOutfitOverlay
+          garments={garments}
+          plannedDays={plannedDays}
+          colorProfile={colorProfile}
+          stylePreferences={settings.stylePreferences}
+          todayWeather={todayWeather}
+          onClose={() => {
+            setMorningOverlayClosed(true);
+            setShowManualMorning(false);
+          }}
+          onWorn={(msg) => setToast(msg)}
         />
       )}
 

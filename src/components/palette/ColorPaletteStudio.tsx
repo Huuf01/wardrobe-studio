@@ -231,7 +231,7 @@ export function ColorPaletteStudio({
               Analyze From Photos
             </h3>
             <p className="text-xs text-[#686259] mt-1">
-              Upload 3–5 daylight photos.
+              Upload 3–5 daylight photos. Processed in memory only and deleted immediately after analysis — never stored on your device or any server.
             </p>
           </div>
           <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#EEF3EC] border border-[#D4E0CE] text-[11px] text-[#384F30] shrink-0">

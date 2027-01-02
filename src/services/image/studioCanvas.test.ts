@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   extractDominantColorsFromImageData,
   hardenAlphaChannel,
+  hasTransparentPixels,
   STUDIO_BG_HEX,
   unifyStudioBackgroundImageData,
 } from './studioCanvas';
@@ -219,5 +220,18 @@ describe('unifyStudioBackgroundImageData', () => {
     expect(res.centerBgRatio).toBeGreaterThan(0.15);
     // Data must be completely untouched so caller can safely run ML fallback
     expect(data).toEqual(snapshot);
+  });
+});
+
+describe('hasTransparentPixels', () => {
+  it('returns false for fully opaque RGBA buffers', () => {
+    const data = makeFilledImage(4, 4, 242, 236, 227, 255);
+    expect(hasTransparentPixels(data)).toBe(false);
+  });
+
+  it('returns true when any pixel has alpha below 250', () => {
+    const data = makeFilledImage(4, 4, 242, 236, 227, 255);
+    setPixel(data, 4, 2, 1, 100, 100, 100, 200);
+    expect(hasTransparentPixels(data)).toBe(true);
   });
 });

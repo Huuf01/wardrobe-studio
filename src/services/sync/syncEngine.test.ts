@@ -297,4 +297,42 @@ describe('BYOC Cloud Sync engine', () => {
     expect(challenge).not.toBe(verifier);
     expect(challenge).not.toMatch(/[=+/]/);
   });
+
+  it('writes manifest.json before deleting obsolete remote blobs and preserves in-flight tombstones', async () => {
+    const callOrder: string[] = [];
+    const cloud = new MockCloudAdapter();
+    const origWriteJson = cloud.writeJson.bind(cloud);
+    const origDeleteFile = cloud.deleteFile.bind(cloud);
+    const origReadJson = cloud.readJson.bind(cloud);
+
+    cloud.writeJson = async <T,>(path: string, data: T) => {
+      callOrder.push(`writeJson:${path}`);
+      return origWriteJson(path, data);
+    };
+    cloud.deleteFile = async (path: string) => {
+      callOrder.push(`deleteFile:${path}`);
+      return origDeleteFile(path);
+    };
+
+    const g1 = makeGarment('g-race', 'Race Test Shirt', 1000);
+    await addGarment(g1);
+    await runCloudSync(cloud);
+    callOrder.length = 0;
+
+    // Delete locally and inject an in-flight tombstone during readJson
+    await deleteGarment('g-race');
+    cloud.readJson = async <T,>(path: string) => {
+      const res = await origReadJson<T>(path);
+      await db.tombstones.put({ id: 'g-inflight', kind: 'garment', deletedAt: 999999 });
+      return res;
+    };
+
+    await runCloudSync(cloud);
+
+    const manifestIdx = callOrder.indexOf('writeJson:manifest.json');
+    const firstDeleteIdx = callOrder.findIndex((c) => c.startsWith('deleteFile:'));
+    expect(manifestIdx).toBeGreaterThanOrEqual(0);
+    expect(firstDeleteIdx).toBeGreaterThan(manifestIdx);
+    expect(await db.tombstones.get('g-inflight')).toBeDefined();
+  });
 });

@@ -724,6 +724,34 @@ export function SettingsView({
         </section>
       )}
 
+      {/* Privacy Promise */}
+      <section className="bg-[#F3ECE2] rounded-3xl border border-[#DDD4C6] p-6 space-y-3">
+        <div className="flex items-center gap-2">
+          <ShieldCheck className="w-5 h-5 text-[#5F6857]" />
+          <h3 className="font-editorial text-2xl font-semibold text-[#25231E]">
+            Your Privacy Promise
+          </h3>
+        </div>
+        <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs text-[#3C3831]">
+          <li className="bg-white/75 rounded-2xl border border-[#E5DDD0] px-3.5 py-2.5">
+            <strong className="text-[#25231E] block">Zero data sold</strong>
+            No ads, no tracking pixels, and no third-party data brokers.
+          </li>
+          <li className="bg-white/75 rounded-2xl border border-[#E5DDD0] px-3.5 py-2.5">
+            <strong className="text-[#25231E] block">Minimal data only</strong>
+            We never ask for or log your age, gender, or GPS location.
+          </li>
+          <li className="bg-white/75 rounded-2xl border border-[#E5DDD0] px-3.5 py-2.5">
+            <strong className="text-[#25231E] block">Stays on your device</strong>
+            Your closet photos, outfits, and color palette live locally (or in your own cloud).
+          </li>
+          <li className="bg-white/75 rounded-2xl border border-[#E5DDD0] px-3.5 py-2.5">
+            <strong className="text-[#25231E] block">Selfies deleted immediately</strong>
+            Photos for color analysis are processed in memory and discarded right after.
+          </li>
+        </ul>
+      </section>
+
       {/* Backup, Sample Data & Storage */}
       <section className="bg-white rounded-3xl border border-[#E5E0D7] p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">

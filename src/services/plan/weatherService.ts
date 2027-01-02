@@ -23,6 +23,7 @@ export interface TomorrowForecast {
 interface WeatherStore {
   location: SavedWeatherLocation | null;
   forecast: TomorrowForecast | null;
+  todayForecast?: TomorrowForecast | null;
 }
 
 const WEATHER_KEY = 'wardrobe_studio_weather_v1';
@@ -134,6 +135,24 @@ export async function fetchTomorrowWeather(
     fetchedAt: Date.now(),
   };
 
-  saveWeatherStore({ location, forecast });
+  // Also cache today's forecast from the exact same forecast_days=2 payload (0 extra calls)
+  const todayCode = daily.weathercode?.[0] ?? 0;
+  const todayMax = Math.round(daily.temperature_2m_max?.[0] ?? tempMaxC);
+  const todayMin = Math.round(daily.temperature_2m_min?.[0] ?? tempMinC);
+  const todayPrecip = Math.round(daily.precipitation_probability_max?.[0] ?? 0);
+  const todayClass = classifyWeather(todayCode, todayMax, todayPrecip);
+  const todayForecast: TomorrowForecast = {
+    cityName: location.name,
+    date: daily.time[0],
+    tempMaxC: todayMax,
+    tempMinC: todayMin,
+    precipitationProb: todayPrecip,
+    weatherCode: todayCode,
+    condition: todayClass.condition,
+    label: todayClass.label.replace('tomorrow', 'today'),
+    fetchedAt: Date.now(),
+  };
+
+  saveWeatherStore({ location, forecast, todayForecast });
   return forecast;
 }

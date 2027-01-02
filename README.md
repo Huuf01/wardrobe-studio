@@ -109,7 +109,7 @@ Restart `npm run dev` so Vite picks up the new variables, then open **Settings �
 
 ## Features
 
-- **Hybrid Photo-to-Catalog Pipeline:** Fast offline quantized WebGPU/CPU background removal (`isnet_quint8`) with hardened alpha mask for dark/glossy fabrics, **Instant Import** mode for 100+ items, **Rotate 90°**, **Copy Flat-Lay Prompt**, and **Upload Flat-Lay** (plus optional Gemini/OpenAI AI Flat-Lay).
+- **Hybrid Photo-to-Catalog Pipeline:** Fast offline Canvas 2D studio framing, uniform `#F2ECE3` flood-fill background normalizer/cutout (`studioCanvas.ts` & `transparentCutout.ts`), and dominant color extraction, **Instant Import** mode for 100+ items, **Rotate 90°**, **Copy Flat-Lay Prompt**, and **Upload Flat-Lay** (plus optional Gemini/OpenAI AI Flat-Lay for messy backgrounds).
 - **3-Layer Wardrobe Taxonomy:** L1 *T-Shirts & Tops*, L1 *Shirts & Blouses*, L2 *Sweaters, Blazers & Vests*, L3 *Jackets & Coats*, plus *Pants*, *Shorts & Skirts*, *Dresses*, *Shoes*, *Bags*, and *Accessories* (no sizes, visual-only condition).
 - **12-Season Personal Color Palette Studio:** Expanded 16 best colors + 9 core neutrals (including denim/indigo tones) + 5 avoid colors, live CIEDE2000 harmony badges, and 3–5 photo AI analysis.
 - **Outfits & Styling Studio:** 4-season suggestions, Editorial Lookbook Outfit Board (separate L3/L2/L1/Bottom/Shoes/Bag/Accessory slots), proportion/texture/color scoring, baggy-on-baggy guard, PNG lookbook export, and optional AI Stylist coaching.

@@ -42,6 +42,7 @@ import {
 import { useBlobUrl } from '../../hooks/useBlobUrl';
 import { useDialogA11y } from '../../hooks/useDialogA11y';
 import { OutfitCollage } from '../outfits/OutfitCollage';
+import { TripPlannerView } from './TripPlannerView';
 
 interface PlanViewProps {
   garments: GarmentItem[];
@@ -50,6 +51,7 @@ interface PlanViewProps {
   colorProfile: ColorProfile | null;
   settings: AISettings;
   onSavedToast: (msg: string) => void;
+  onOpenMorningOverlay?: () => void;
 }
 
 const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -73,7 +75,9 @@ export function PlanView({
   colorProfile,
   settings,
   onSavedToast,
+  onOpenMorningOverlay,
 }: PlanViewProps) {
+  const [subTab, setSubTab] = useState<'calendar' | 'trips'>('calendar');
   const todayStr = formatLocalDate(new Date());
   const tomorrow = useMemo(() => {
     const d = new Date();
@@ -273,13 +277,57 @@ export function PlanView({
 
   return (
     <div className="max-w-5xl mx-auto space-y-6">
-      {/* Left-aligned Editorial Header matching all other tabs */}
-      <div>
-        <h2 className="font-editorial text-3xl md:text-4xl font-semibold leading-none text-[#25231E]">
-          Plan
-        </h2>
+      {/* Left-aligned Editorial Header + Calendar / Trips Switcher */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-4">
+          <h2 className="font-editorial text-3xl md:text-4xl font-semibold leading-none text-[#25231E]">
+            Plan
+          </h2>
+          <div className="inline-flex p-1 rounded-full bg-[#F3ECE2] border border-[#DDD4C6]">
+            <button
+              type="button"
+              onClick={() => setSubTab('calendar')}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-medium cursor-pointer transition-colors ${
+                subTab === 'calendar'
+                  ? 'bg-[#5F6857] text-[#FAF7F2]'
+                  : 'text-[#554F47] hover:text-[#25231E]'
+              }`}
+            >
+              Calendar
+            </button>
+            <button
+              type="button"
+              onClick={() => setSubTab('trips')}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-medium cursor-pointer transition-colors ${
+                subTab === 'trips'
+                  ? 'bg-[#5F6857] text-[#FAF7F2]'
+                  : 'text-[#554F47] hover:text-[#25231E]'
+              }`}
+            >
+              Trips &amp; Packing
+            </button>
+          </div>
+        </div>
+        {onOpenMorningOverlay && (
+          <button
+            type="button"
+            onClick={onOpenMorningOverlay}
+            className="btn-parchment px-4 py-2 text-xs font-medium cursor-pointer shrink-0"
+          >
+            Today&rsquo;s Outfit
+          </button>
+        )}
       </div>
 
+      {subTab === 'trips' ? (
+        <TripPlannerView
+          garments={garments}
+          colorProfile={colorProfile}
+          stylePreferences={settings.stylePreferences}
+          onSavedToast={onSavedToast}
+        />
+      ) : (
+      <>
       {/* Monthly Calendar Card */}
       <section className="bg-white rounded-3xl border border-[#E3DBD0] p-5 md:p-6 space-y-4 studio-card-shadow">
         <div className="flex items-center justify-between">
@@ -678,6 +726,8 @@ export function PlanView({
             </div>
           </div>
         </div>
+      )}
+      </>
       )}
     </div>
   );

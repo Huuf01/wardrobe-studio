@@ -26,6 +26,7 @@ import {
   type AISettings,
   type BottomRise,
   type ClothingCategory,
+  type ColorProfile,
   type CutLength,
   type FabricTexture,
   type Formality,
@@ -54,9 +55,11 @@ import { addGarment } from '../../db/database';
 import { useBlobUrl } from '../../hooks/useBlobUrl';
 import { useDialogA11y } from '../../hooks/useDialogA11y';
 import { BeforeAfterSlider } from '../common/BeforeAfterSlider';
+import { QuickAddBasicsTab } from './QuickAddBasicsTab';
 
 interface AddGarmentModalProps {
   settings: AISettings;
+  colorProfile?: ColorProfile | null;
   onClose: () => void;
   onSaved: (count: number) => void;
 }
@@ -129,7 +132,13 @@ function PreviewImage({
   return <img src={url} alt={alt} className="w-full h-full object-contain" />;
 }
 
-export function AddGarmentModal({ settings, onClose, onSaved }: AddGarmentModalProps) {
+export function AddGarmentModal({
+  settings,
+  colorProfile = null,
+  onClose,
+  onSaved,
+}: AddGarmentModalProps) {
+  const [modalTab, setModalTab] = useState<'upload' | 'basics'>('upload');
   const [drafts, setDrafts] = useState<DraftGarment[]>([]);
   const [activeIndex, setActiveIndex] = useState(0);
   const [isSaving, setIsSaving] = useState(false);
@@ -475,10 +484,36 @@ export function AddGarmentModal({ settings, onClose, onSaved }: AddGarmentModalP
         className="bg-[#FAF9F6] w-full max-w-5xl max-h-[92vh] rounded-3xl border border-[#E5E0D7] shadow-2xl flex flex-col overflow-hidden"
       >
         {/* Header */}
-        <div className="px-5 py-4 border-b border-[#E5E0D7] flex items-center justify-between bg-white">
-          <h2 id={titleId} className="font-editorial text-2xl font-semibold leading-none">
-            Add Clothes
-          </h2>
+        <div className="px-5 py-4 border-b border-[#E5E0D7] flex flex-wrap items-center justify-between gap-3 bg-white">
+          <div className="flex items-center gap-4">
+            <h2 id={titleId} className="font-editorial text-2xl font-semibold leading-none">
+              Add Clothes
+            </h2>
+            <div className="inline-flex p-1 rounded-full bg-[#F3ECE2] border border-[#DDD4C6]">
+              <button
+                type="button"
+                onClick={() => setModalTab('upload')}
+                className={`px-3 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer ${
+                  modalTab === 'upload'
+                    ? 'bg-[#5F6857] text-[#FAF7F2]'
+                    : 'text-[#554F47] hover:text-[#25231E]'
+                }`}
+              >
+                Upload Photos
+              </button>
+              <button
+                type="button"
+                onClick={() => setModalTab('basics')}
+                className={`px-3 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer ${
+                  modalTab === 'basics'
+                    ? 'bg-[#5F6857] text-[#FAF7F2]'
+                    : 'text-[#554F47] hover:text-[#25231E]'
+                }`}
+              >
+                Quick Add Basics
+              </button>
+            </div>
+          </div>
           <button
             onClick={onClose}
             aria-label="Close Add Clothes"
@@ -514,7 +549,9 @@ export function AddGarmentModal({ settings, onClose, onSaved }: AddGarmentModalP
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-4 md:p-6">
-          {drafts.length === 0 ? (
+          {modalTab === 'basics' ? (
+            <QuickAddBasicsTab colorProfile={colorProfile} onSaved={onSaved} />
+          ) : drafts.length === 0 ? (
             <div
               onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => {
