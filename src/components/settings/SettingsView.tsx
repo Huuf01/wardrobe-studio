@@ -93,11 +93,11 @@ export function SettingsView({
     void getStorageUsage().then(setStorage);
   }, [garmentCount]);
 
+  const visibleProviders = PROVIDER_LIST.filter(
+    (p) => p.id !== 'claude' && p.id !== 'mistral',
+  );
   const activeProviderMeta = PROVIDER_LIST.find((p) => p.id === settings.primaryProvider);
-  const needsSecondaryImageOption =
-    settings.primaryProvider === 'claude' ||
-    settings.primaryProvider === 'mistral' ||
-    settings.primaryProvider === 'none';
+  const needsSecondaryImageOption = settings.primaryProvider === 'none';
 
   const handleTest = async () => {
     if (settings.primaryProvider === 'none') return;
@@ -197,8 +197,8 @@ export function SettingsView({
       <section className="bg-white rounded-3xl border border-[#E5E0D7] p-6 space-y-5 studio-card-shadow">
         <h3 className="font-editorial text-2xl font-semibold">AI Provider</h3>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-          {PROVIDER_LIST.map((p) => {
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          {visibleProviders.map((p) => {
             const active = settings.primaryProvider === p.id;
             return (
               <button
@@ -393,7 +393,7 @@ export function SettingsView({
           </div>
         )}
 
-        {/* Secondary Image Edit Key for Claude / Mistral / Offline */}
+        {/* Optional secondary image-edit key for Offline mode */}
         {needsSecondaryImageOption && (
           <div className="p-4 rounded-2xl bg-[#FAF9F6] border border-[#EAE4DA] space-y-3">
             <div>
@@ -401,11 +401,7 @@ export function SettingsView({
                 Optional AI &ldquo;Iron & Flat-Lay&rdquo; Key
               </h4>
               <p className="text-xs text-[#686259] mt-0.5">
-                {settings.primaryProvider === 'claude'
-                  ? 'Claude does not offer image-to-image editing. You can keep using free Offline Cutouts, or optionally add a Gemini/OpenAI key just for studio flat-lay generation.'
-                  : settings.primaryProvider === 'mistral'
-                    ? 'Mistral handles vision & styling but does not offer image-to-image editing. Keep free Offline Cutouts, or add a Gemini/OpenAI key for AI flat-lays.'
-                    : 'Optionally add a Gemini or OpenAI key only for AI flat-lay image generation.'}
+                Optionally add a Gemini or OpenAI key only for AI flat-lay image generation.
               </p>
             </div>
             <div className="flex flex-col sm:flex-row gap-2.5">
@@ -729,7 +725,7 @@ export function SettingsView({
         <div className="flex items-center gap-2">
           <ShieldCheck className="w-5 h-5 text-[#5F6857]" />
           <h3 className="font-editorial text-2xl font-semibold text-[#25231E]">
-            Your Privacy Promise
+            Privacy Promise
           </h3>
         </div>
         <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs text-[#3C3831]">
@@ -755,9 +751,9 @@ export function SettingsView({
       {/* Backup, Sample Data & Storage */}
       <section className="bg-white rounded-3xl border border-[#E5E0D7] p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-editorial text-2xl font-semibold">Backup & Local Data</h3>
+          <h3 className="font-editorial text-2xl font-semibold">Backup</h3>
           <div className="text-xs text-[#686259] bg-[#FAF9F6] border border-[#EAE4DA] px-3 py-1.5 rounded-full">
-            {formatBytes(storage.usedBytes)}
+            {formatBytes(storage.usedBytes)} on this device
           </div>
         </div>
 

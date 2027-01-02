@@ -236,6 +236,7 @@ export default function App() {
             personalStyle={personalStyle}
             onUpdatePersonalStyle={handleUpdatePersonalStyle}
             onSavedToast={(msg) => setToast(msg)}
+            onOpenMorningOverlay={() => setShowManualMorning(true)}
           />
         )}
 
@@ -247,7 +248,6 @@ export default function App() {
             colorProfile={colorProfile}
             settings={settings}
             onSavedToast={(msg) => setToast(msg)}
-            onOpenMorningOverlay={() => setShowManualMorning(true)}
           />
         )}
 

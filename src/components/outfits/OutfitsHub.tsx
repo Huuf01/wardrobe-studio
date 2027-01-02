@@ -24,6 +24,7 @@ interface OutfitsHubProps {
   personalStyle: PersonalStyleProfile;
   onUpdatePersonalStyle: (next: PersonalStyleProfile) => void;
   onSavedToast: (msg: string) => void;
+  onOpenMorningOverlay?: () => void;
 }
 
 type OutfitsSubTab = 'suggestions' | 'builder' | 'saved';
@@ -37,6 +38,7 @@ export function OutfitsHub({
   personalStyle,
   onUpdatePersonalStyle,
   onSavedToast,
+  onOpenMorningOverlay,
 }: OutfitsHubProps) {
   const [subTab, setSubTab] = useState<OutfitsSubTab>('suggestions');
   const subTabRef = useRef<OutfitsSubTab>(subTab);
@@ -73,10 +75,19 @@ export function OutfitsHub({
   return (
     <div className="max-w-5xl mx-auto space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
+        <div className="flex items-center gap-3">
           <h2 className="font-editorial text-3xl md:text-4xl font-semibold leading-none">
             Outfits
           </h2>
+          {onOpenMorningOverlay && (
+            <button
+              type="button"
+              onClick={onOpenMorningOverlay}
+              className="btn-parchment px-3.5 py-1.5 text-xs font-medium cursor-pointer shrink-0"
+            >
+              Today&rsquo;s Outfit
+            </button>
+          )}
         </div>
 
         <div className="inline-flex max-w-full overflow-x-auto no-scrollbar p-1 rounded-full bg-[#EFE9DF] border border-[#E3DBD0] self-start sm:self-auto">

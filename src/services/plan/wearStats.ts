@@ -146,9 +146,14 @@ export function pickWeatherOutfits(
     return true;
   };
 
-  const fitsWeather = (items: GarmentItem[]): boolean => {
+  const closetHasOuterwear = active.some((g) => g.category === 'outerwear');
+
+  const fitsWeather = (items: GarmentItem[], requireOuterwear = true): boolean => {
     if (condition === 'rainy') {
       if (items.some(isOpenShoe)) return false;
+      if (requireOuterwear && closetHasOuterwear && !items.some((g) => g.category === 'outerwear')) {
+        return false;
+      }
     }
     if (condition === 'cold') {
       if (items.some(isOpenShoe)) return false;
@@ -195,7 +200,8 @@ export function pickWeatherOutfits(
       season,
       colorProfile,
       stylePreferences,
-      limit: 12,
+      limit: 24,
+      requireOuterwear: condition === 'rainy' && closetHasOuterwear,
     });
     for (const s of generated) {
       if (picks.length >= 3) break;
@@ -203,6 +209,17 @@ export function pickWeatherOutfits(
       if (!fitsWeather(s.garments)) continue;
       usedSigs.add(s.signature);
       picks.push(s);
+    }
+
+    // Graceful fallback only if zero outerwear outfits could be formed
+    if (picks.length === 0 && condition === 'rainy' && closetHasOuterwear) {
+      for (const s of generated) {
+        if (picks.length >= 3) break;
+        if (usedSigs.has(s.signature)) continue;
+        if (!fitsWeather(s.garments, false)) continue;
+        usedSigs.add(s.signature);
+        picks.push(s);
+      }
     }
   }
 

@@ -143,4 +143,73 @@ describe('Planner weather & wear tracking', () => {
       expect(p.garments.some((g) => g.category === 'shoes')).toBe(true);
     }
   });
+
+  it('includes outerwear on rainy days when the closet contains a coat or jacket', () => {
+    const coat = makeGarment({
+      id: 'c1',
+      name: 'Navy Trench Coat',
+      category: 'outerwear',
+      subcategory: 'Trench Coat',
+      seasons: ['spring', 'autumn'],
+      colors: [{ hex: '#24314B', name: 'Classic Navy', undertone: 'cool' }],
+    });
+    const top = makeGarment({ id: 't1', name: 'White Tee', seasons: ['spring', 'autumn'] });
+    const pants = makeGarment({
+      id: 'p1',
+      name: 'Charcoal Trousers',
+      category: 'pants',
+      subcategory: 'Trousers',
+      seasons: ['spring', 'autumn'],
+    });
+    const boots = makeGarment({
+      id: 's1',
+      name: 'Chelsea Boots',
+      category: 'shoes',
+      subcategory: 'Chelsea Boots',
+      seasons: ['spring', 'autumn'],
+    });
+
+    const picks = pickWeatherOutfits(
+      [coat, top, pants, boots],
+      [],
+      'rainy',
+      14,
+      null,
+      ['classic_balanced'],
+    );
+    expect(picks.length).toBeGreaterThan(0);
+    for (const p of picks) {
+      expect(p.garments.some((g) => g.category === 'outerwear')).toBe(true);
+    }
+  });
+
+  it('borrows winter-only outerwear on rainy days and fills up to 3 coated outfits', () => {
+    const winterCoat = makeGarment({
+      id: 'w1',
+      name: 'Charcoal Wool Overcoat',
+      category: 'outerwear',
+      subcategory: 'Overcoat',
+      seasons: ['winter'], // NOT tagged autumn!
+      colors: [{ hex: '#4F5258', name: 'Charcoal', undertone: 'cool' }],
+    });
+    const top1 = makeGarment({ id: 't1', name: 'White Tee', seasons: ['spring', 'autumn'] });
+    const top2 = makeGarment({ id: 't2', name: 'Sage Shirt', category: 'shirts', subcategory: 'Oxford Shirt', seasons: ['spring', 'autumn'] });
+    const top3 = makeGarment({ id: 't3', name: 'Cream Knit', category: 'mid_layers', subcategory: 'Sweater', seasons: ['autumn', 'winter'] });
+    const pants1 = makeGarment({ id: 'p1', name: 'Navy Trousers', category: 'pants', subcategory: 'Trousers', seasons: ['spring', 'autumn'] });
+    const pants2 = makeGarment({ id: 'p2', name: 'Dark Jeans', category: 'pants', subcategory: 'Jeans', seasons: ['spring', 'autumn'] });
+    const boots = makeGarment({ id: 's1', name: 'Chelsea Boots', category: 'shoes', subcategory: 'Chelsea Boots', seasons: ['spring', 'autumn'] });
+
+    const picks = pickWeatherOutfits(
+      [winterCoat, top1, top2, top3, pants1, pants2, boots],
+      [],
+      'rainy',
+      12,
+      null,
+      ['classic_balanced'],
+    );
+    expect(picks.length).toBe(3);
+    for (const p of picks) {
+      expect(p.garments.some((g) => g.id === 'w1')).toBe(true);
+    }
+  });
 });

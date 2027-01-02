@@ -803,6 +803,8 @@ export interface GenerateSuggestionsOptions {
   dismissedSignatures?: Set<string>;
   seed?: number;
   limit?: number;
+  /** When true (e.g. rainy weather), borrow all-season outerwear if needed and attach a coat/jacket to every candidate look. */
+  requireOuterwear?: boolean;
 }
 
 /**
@@ -827,6 +829,7 @@ export function generateSeasonalSuggestions(
     dismissedSignatures = new Set<string>(),
     seed = 0,
     limit = 8,
+    requireOuterwear = false,
   } = options;
 
   const relaxedAllowed = stylePreferences.includes('streetwear_relaxed');
@@ -841,9 +844,15 @@ export function generateSeasonalSuggestions(
     ? allActive.find((g) => g.id === anchorGarmentId) ?? null
     : null;
   const seasonalLayers = pickByLayer(active);
-  const { l1, l2, l3, dresses, bags, accessories } = seasonalLayers;
+  const { l1, l2, dresses, bags, accessories } = seasonalLayers;
+  let l3 = seasonalLayers.l3;
   let bottoms = seasonalLayers.bottoms;
   let shoes = seasonalLayers.shoes;
+
+  // Borrow all-season outerwear on rainy days when none are tagged for the target season
+  if (requireOuterwear && l3.length === 0) {
+    l3 = allActive.filter((g) => g.category === 'outerwear');
+  }
 
   // Prefer closed shoes in autumn/winter when available
   if (season === 'autumn' || season === 'winter') {
@@ -912,9 +921,13 @@ export function generateSeasonalSuggestions(
     const isBaseAnchor = anchorItem.category === 'tshirts_tops' || anchorItem.category === 'shirts';
 
     if (isDressAnchor) {
-      coreLooks.push([anchorItem]);
-      for (const o of orderedL3.slice(0, 6)) coreLooks.push([anchorItem, o]);
-      for (const m of orderedL2.slice(0, 4)) coreLooks.push([anchorItem, m]);
+      if (requireOuterwear && orderedL3.length > 0) {
+        for (const o of orderedL3.slice(0, 6)) coreLooks.push([anchorItem, o]);
+      } else {
+        coreLooks.push([anchorItem]);
+        for (const o of orderedL3.slice(0, 6)) coreLooks.push([anchorItem, o]);
+        for (const m of orderedL2.slice(0, 4)) coreLooks.push([anchorItem, m]);
+      }
     } else if (isBottomAnchor && (orderedL1.length > 0 || orderedL2.length > 0)) {
       const upperPool = orderedL1.length > 0 ? orderedL1 : orderedL2;
       for (let i = 0; i < upperPool.length && coreLooks.length < 80; i++) {
@@ -924,11 +937,11 @@ export function generateSeasonalSuggestions(
             ? orderedL2[i % orderedL2.length]
             : null;
         const outer =
-          season === 'winter' && orderedL3.length > 0
+          (season === 'winter' || requireOuterwear) && orderedL3.length > 0
             ? orderedL3[i % orderedL3.length]
             : null;
         coreLooks.push([base, mid, outer, anchorItem].filter((x): x is GarmentItem => Boolean(x)));
-        if (season === 'autumn' && orderedL3.length > 0 && i % 2 === 0) {
+        if (!requireOuterwear && season === 'autumn' && orderedL3.length > 0 && i % 2 === 0) {
           coreLooks.push([base, orderedL3[i % orderedL3.length], anchorItem]);
         }
       }
@@ -947,7 +960,7 @@ export function generateSeasonalSuggestions(
                 : null;
           const outer = isOuterAnchor
             ? anchorItem
-            : season === 'winter' && orderedL3.length > 0
+            : (season === 'winter' || requireOuterwear) && orderedL3.length > 0
               ? orderedL3[(bi + ti) % orderedL3.length]
               : null;
           const combo = [base, mid, outer, bot, isShoeAnchor ? anchorItem : null].filter(
@@ -980,13 +993,17 @@ export function generateSeasonalSuggestions(
                   ? orderedL2[(ti + bi + seed) % orderedL2.length]
                   : null;
           const pickOuter =
-            season === 'summer' || orderedL3.length === 0
+            orderedL3.length === 0
               ? null
-              : season === 'winter'
+              : requireOuterwear
                 ? orderedL3[(ti + bi + seed) % orderedL3.length]
-                : (ti + bi + seed) % 3 === 0
-                  ? orderedL3[(ti + bi + seed) % orderedL3.length]
-                  : null;
+                : season === 'summer'
+                  ? null
+                  : season === 'winter'
+                    ? orderedL3[(ti + bi + seed) % orderedL3.length]
+                    : (ti + bi + seed) % 3 === 0
+                      ? orderedL3[(ti + bi + seed) % orderedL3.length]
+                      : null;
           const core = [top, pickMid, pickOuter, bot].filter(
             (x): x is GarmentItem => Boolean(x),
           );
@@ -1001,9 +1018,11 @@ export function generateSeasonalSuggestions(
       if (active.length <= 16) {
         for (const top of orderedL1.slice(0, 6)) {
           for (const bot of orderedBot.slice(0, 4)) {
-            coreLooks.push([top, bot]);
-            for (const mid of orderedL2.slice(0, 3)) {
-              coreLooks.push([top, mid, bot]);
+            if (!(requireOuterwear && orderedL3.length > 0)) {
+              coreLooks.push([top, bot]);
+              for (const mid of orderedL2.slice(0, 3)) {
+                coreLooks.push([top, mid, bot]);
+              }
             }
             for (const outer of orderedL3.slice(0, 2)) {
               coreLooks.push([top, outer, bot]);
@@ -1014,12 +1033,16 @@ export function generateSeasonalSuggestions(
     }
 
     for (const dress of dresses.slice(0, 8)) {
-      coreLooks.push([dress]);
-      if (season !== 'summer' && orderedL3.length > 0) {
+      if (requireOuterwear && orderedL3.length > 0) {
         coreLooks.push([dress, orderedL3[0]]);
-      }
-      if (season !== 'summer' && orderedL2.length > 0) {
-        coreLooks.push([dress, orderedL2[0]]);
+      } else {
+        coreLooks.push([dress]);
+        if (season !== 'summer' && orderedL3.length > 0) {
+          coreLooks.push([dress, orderedL3[0]]);
+        }
+        if (season !== 'summer' && orderedL2.length > 0) {
+          coreLooks.push([dress, orderedL2[0]]);
+        }
       }
     }
   }

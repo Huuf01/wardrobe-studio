@@ -51,7 +51,6 @@ interface PlanViewProps {
   colorProfile: ColorProfile | null;
   settings: AISettings;
   onSavedToast: (msg: string) => void;
-  onOpenMorningOverlay?: () => void;
 }
 
 const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -75,7 +74,6 @@ export function PlanView({
   colorProfile,
   settings,
   onSavedToast,
-  onOpenMorningOverlay,
 }: PlanViewProps) {
   const [subTab, setSubTab] = useState<'calendar' | 'trips'>('calendar');
   const todayStr = formatLocalDate(new Date());
@@ -278,45 +276,34 @@ export function PlanView({
   return (
     <div className="max-w-5xl mx-auto space-y-6">
       {/* Left-aligned Editorial Header + Calendar / Trips Switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-4">
-          <h2 className="font-editorial text-3xl md:text-4xl font-semibold leading-none text-[#25231E]">
-            Plan
-          </h2>
-          <div className="inline-flex p-1 rounded-full bg-[#F3ECE2] border border-[#DDD4C6]">
-            <button
-              type="button"
-              onClick={() => setSubTab('calendar')}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-medium cursor-pointer transition-colors ${
-                subTab === 'calendar'
-                  ? 'bg-[#5F6857] text-[#FAF7F2]'
-                  : 'text-[#554F47] hover:text-[#25231E]'
-              }`}
-            >
-              Calendar
-            </button>
-            <button
-              type="button"
-              onClick={() => setSubTab('trips')}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-medium cursor-pointer transition-colors ${
-                subTab === 'trips'
-                  ? 'bg-[#5F6857] text-[#FAF7F2]'
-                  : 'text-[#554F47] hover:text-[#25231E]'
-              }`}
-            >
-              Trips &amp; Packing
-            </button>
-          </div>
-        </div>
-        {onOpenMorningOverlay && (
+      <div className="flex flex-wrap items-center gap-4">
+        <h2 className="font-editorial text-3xl md:text-4xl font-semibold leading-none text-[#25231E]">
+          Plan
+        </h2>
+        <div className="inline-flex p-1 rounded-full bg-[#F3ECE2] border border-[#DDD4C6]">
           <button
             type="button"
-            onClick={onOpenMorningOverlay}
-            className="btn-parchment px-4 py-2 text-xs font-medium cursor-pointer shrink-0"
+            onClick={() => setSubTab('calendar')}
+            className={`px-3.5 py-1.5 rounded-full text-xs font-medium cursor-pointer transition-colors ${
+              subTab === 'calendar'
+                ? 'bg-[#5F6857] text-[#FAF7F2]'
+                : 'text-[#554F47] hover:text-[#25231E]'
+            }`}
           >
-            Today&rsquo;s Outfit
+            Calendar
           </button>
-        )}
+          <button
+            type="button"
+            onClick={() => setSubTab('trips')}
+            className={`px-3.5 py-1.5 rounded-full text-xs font-medium cursor-pointer transition-colors ${
+              subTab === 'trips'
+                ? 'bg-[#5F6857] text-[#FAF7F2]'
+                : 'text-[#554F47] hover:text-[#25231E]'
+            }`}
+          >
+            Trips &amp; Packing
+          </button>
+        </div>
       </div>
 
       {subTab === 'trips' ? (

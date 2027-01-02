@@ -108,12 +108,15 @@ export function pickMorningOutfits(
     if (closed.length >= 2) pool = closed;
   }
 
+  const requireOuterwear =
+    options.weatherCondition === 'rainy' && pool.some((g) => g.category === 'outerwear');
   const formality = options.formality && options.formality !== 'any' ? options.formality : undefined;
   let candidates = generateSeasonalSuggestions(pool, {
     season,
     colorProfile,
     stylePreferences,
     limit: 20,
+    requireOuterwear,
     ...(formality ? { occasion: formality } : {}),
   });
 
@@ -123,8 +126,19 @@ export function pickMorningOutfits(
       season,
       colorProfile,
       stylePreferences,
-      limit: 16,
+      limit: 24,
+      requireOuterwear,
     });
+  }
+
+  // Prioritize/require outerwear on rainy days when the closet has a coat or jacket
+  if (requireOuterwear) {
+    const withOuterwear = candidates.filter((c) =>
+      c.garments.some((g) => g.category === 'outerwear'),
+    );
+    if (withOuterwear.length > 0) {
+      candidates = withOuterwear;
+    }
   }
 
   // Re-rank gently to favor outfits without garments worn in the last 3 days

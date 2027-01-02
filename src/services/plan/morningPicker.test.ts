@@ -116,4 +116,25 @@ describe('morningPicker', () => {
     expect(picks.length).toBeGreaterThanOrEqual(2);
     expect(picks[0].garments.some((g) => g.id === 'top-fresh')).toBe(true);
   });
+
+  it('includes outerwear on rainy mornings when the closet contains a coat or jacket', () => {
+    const garments = [
+      makeGarment('coat-1', 'Trench Coat', 'outerwear', 'casual', '#24314B'),
+      makeGarment('top-1', 'White Tee', 'tshirts_tops', 'casual', '#FAF8F4'),
+      makeGarment('bot-1', 'Beige Chinos', 'pants', 'casual', '#C6B9A6'),
+      makeGarment('shoe-1', 'Chelsea Boots', 'shoes', 'casual', '#232325'),
+    ];
+
+    const picks = pickMorningOutfits(garments, [], null, ['classic_balanced'], {
+      todayStr: '2027-01-03',
+      formality: 'casual',
+      weatherCondition: 'rainy',
+      tempMaxC: 13,
+    });
+
+    expect(picks.length).toBeGreaterThan(0);
+    for (const p of picks) {
+      expect(p.garments.some((g) => g.category === 'outerwear')).toBe(true);
+    }
+  });
 });
