@@ -1,6 +1,5 @@
 import { useId, useRef, useState } from 'react';
 import {
-  ShieldCheck,
   Sparkles,
   Palette,
   Shirt,
@@ -16,6 +15,10 @@ import type { CloudSyncController } from '../../hooks/useCloudSync';
 import { PROVIDER_LIST } from '../../services/ai';
 import { CLOUD_PROVIDERS } from '../../services/sync';
 import { useDialogA11y } from '../../hooks/useDialogA11y';
+
+const ONBOARDING_PROVIDERS = PROVIDER_LIST.filter(
+  (p) => p.id === 'gemini' || p.id === 'openai' || p.id === 'none',
+);
 
 export const ONBOARDING_STEP_KEY = 'wardrobe_studio_onboarding_step_v1';
 
@@ -61,14 +64,16 @@ export function OnboardingModal({
   garmentCount,
   onComplete,
 }: OnboardingModalProps) {
+  const initialProvider: AIProviderId =
+    settings.primaryProvider === 'gemini' ||
+    settings.primaryProvider === 'openai' ||
+    settings.primaryProvider === 'none'
+      ? settings.primaryProvider
+      : 'none';
   const [step, setStep] = useState<OnboardingStep>(() => readSavedStep());
-  const [selectedProvider, setSelectedProvider] = useState<AIProviderId>(
-    settings.primaryProvider,
-  );
+  const [selectedProvider, setSelectedProvider] = useState<AIProviderId>(initialProvider);
   const [keyDraft, setKeyDraft] = useState(
-    settings.primaryProvider !== 'none'
-      ? settings.apiKeys[settings.primaryProvider] ?? ''
-      : '',
+    initialProvider !== 'none' ? settings.apiKeys[initialProvider] ?? '' : '',
   );
   const [connectingId, setConnectingId] = useState<string | null>(null);
   const titleId = useId();
@@ -166,11 +171,6 @@ export function OnboardingModal({
                 </p>
               </div>
 
-              <div className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl bg-[#EEF3EC] border border-[#D4E0CE] text-xs text-[#384F30]">
-                <ShieldCheck className="w-4 h-4 shrink-0" />
-                <span>Zero server storage. AI API keys are never synced to the cloud.</span>
-              </div>
-
               {cloudSync.providerId !== 'none' && activeCloudMeta ? (
                 <div className="p-4 rounded-2xl bg-[#EEF3EC] border border-[#D4E0CE] space-y-1">
                   <div className="flex items-center gap-2 text-sm font-medium text-[#2F4528]">
@@ -255,16 +255,11 @@ export function OnboardingModal({
             <div className="space-y-5">
               <div>
                 <h2 id={titleId} className="font-editorial text-3xl font-semibold text-[#1F1D1A]">
-                  AI Provider (Optional)
+                  AI Provider
                 </h2>
                 <p className="text-sm text-[#5E584F] mt-1.5">
                   Add your own API key for smart tagging and palette photo analysis, or stay 100% offline.
                 </p>
-              </div>
-
-              <div className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl bg-[#EEF3EC] border border-[#D4E0CE] text-xs text-[#384F30]">
-                <ShieldCheck className="w-4 h-4 shrink-0" />
-                <span>API keys stay strictly on this device and are never synced to cloud.</span>
               </div>
 
               <div className="space-y-2.5">
@@ -272,7 +267,7 @@ export function OnboardingModal({
                   AI Provider
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {PROVIDER_LIST.map((p) => {
+                  {ONBOARDING_PROVIDERS.map((p) => {
                     const active = selectedProvider === p.id;
                     return (
                       <button
@@ -292,17 +287,6 @@ export function OnboardingModal({
                           <span>{p.label}</span>
                           {active && <Check className="w-3.5 h-3.5" />}
                         </div>
-                        <div
-                          className={`text-[11px] mt-0.5 ${
-                            active ? 'text-white/85' : 'text-[#5E584F]'
-                          }`}
-                        >
-                          {p.id === 'none'
-                            ? 'Free offline cutouts & presets'
-                            : p.supportsImageEdit
-                              ? 'Vision + AI Flat-Lay'
-                              : 'Vision & styling (offline cutout)'}
-                        </div>
                       </button>
                     );
                   })}
@@ -314,8 +298,8 @@ export function OnboardingModal({
                       type="password"
                       value={keyDraft}
                       onChange={(e) => setKeyDraft(e.target.value)}
-                      aria-label={`${PROVIDER_LIST.find((x) => x.id === selectedProvider)?.label} API key`}
-                      placeholder={`${PROVIDER_LIST.find((x) => x.id === selectedProvider)?.label} API key`}
+                      aria-label={`${ONBOARDING_PROVIDERS.find((x) => x.id === selectedProvider)?.label} API key`}
+                      placeholder={`${ONBOARDING_PROVIDERS.find((x) => x.id === selectedProvider)?.label} API key`}
                       className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#DED8CE] text-sm focus:border-[#1F1D1A] focus-visible:ring-2 focus-visible:ring-[#25231E]"
                     />
                   </div>

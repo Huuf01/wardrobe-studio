@@ -12,6 +12,54 @@ const MS_AUTH_URL = 'https://login.microsoftonline.com/common/oauth2/v2.0/author
 const MS_TOKEN_URL = 'https://login.microsoftonline.com/common/oauth2/v2.0/token';
 const MS_GRAPH_BASE = 'https://graph.microsoft.com/v1.0';
 const MS_SCOPE = 'Files.ReadWrite.AppFolder offline_access User.Read';
+const SILENT_REAUTH_KEY = 'wardrobe_studio_onedrive_silent_attempt_v1';
+const SILENT_REAUTH_COOLDOWN_MS = 5 * 60 * 1000;
+
+export class OAuthSilentRedirectError extends Error {
+  constructor(message = 'Refreshing OneDrive session…') {
+    super(message);
+    this.name = 'OAuthSilentRedirectError';
+  }
+}
+
+function canAttemptSilentReauth(): boolean {
+  if (typeof window === 'undefined' || typeof sessionStorage === 'undefined') return false;
+  try {
+    const raw = sessionStorage.getItem(SILENT_REAUTH_KEY);
+    if (!raw) return true;
+    const lastAttempt = Number(raw);
+    if (!Number.isFinite(lastAttempt)) return true;
+    return Date.now() - lastAttempt >= SILENT_REAUTH_COOLDOWN_MS;
+  } catch {
+    return false;
+  }
+}
+
+function markSilentReauthAttempt(): void {
+  if (typeof sessionStorage === 'undefined') return;
+  try {
+    sessionStorage.setItem(SILENT_REAUTH_KEY, String(Date.now()));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function clearSilentReauthAttempt(): void {
+  if (typeof sessionStorage === 'undefined') return;
+  try {
+    sessionStorage.removeItem(SILENT_REAUTH_KEY);
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
+function isInvalidGrantError(data: MsTokenResponse): boolean {
+  if (data.error === 'invalid_grant') return true;
+  if (data.error_description && /AADSTS70000|AADSTS70008|AADSTS50173/i.test(data.error_description)) {
+    return true;
+  }
+  return false;
+}
 
 interface MsTokenResponse {
   access_token?: string;
@@ -41,7 +89,10 @@ class OneDriveAdapter implements CloudSyncAdapter {
     return Boolean(getOneDriveClientId());
   }
 
-  async signIn(): Promise<'redirecting'> {
+  private async startAuthorizeRedirect(options?: {
+    silent?: boolean;
+    loginHint?: string;
+  }): Promise<void> {
     const clientId = getOneDriveClientId();
     if (!clientId) {
       throw new Error('OneDrive sync is not configured (missing VITE_ONEDRIVE_CLIENT_ID).');
@@ -54,6 +105,7 @@ class OneDriveAdapter implements CloudSyncAdapter {
       providerId: this.id,
       verifier,
       state,
+      ...(options?.silent ? { silent: true } : {}),
     });
 
     const params = new URLSearchParams({
@@ -67,7 +119,19 @@ class OneDriveAdapter implements CloudSyncAdapter {
       response_mode: 'query',
     });
 
+    if (options?.silent) {
+      params.set('prompt', 'none');
+    }
+    if (options?.loginHint) {
+      params.set('login_hint', options.loginHint);
+    }
+
     window.location.assign(`${MS_AUTH_URL}?${params.toString()}`);
+  }
+
+  async signIn(): Promise<'redirecting'> {
+    clearSilentReauthAttempt();
+    await this.startAuthorizeRedirect();
     return 'redirecting';
   }
 
@@ -117,6 +181,7 @@ class OneDriveAdapter implements CloudSyncAdapter {
     }
 
     const expiresInSec = typeof data.expires_in === 'number' ? data.expires_in : 3600;
+    clearSilentReauthAttempt();
     updateSyncSession({
       providerId: this.id,
       accessToken: data.access_token,
@@ -132,6 +197,21 @@ class OneDriveAdapter implements CloudSyncAdapter {
     // Browser PKCE session cleared in tokenStore by useCloudSync
   }
 
+  private async handleExpiredSession(loginHint?: string): Promise<never> {
+    if (canAttemptSilentReauth()) {
+      markSilentReauthAttempt();
+      await this.startAuthorizeRedirect({ silent: true, loginHint });
+      throw new OAuthSilentRedirectError();
+    }
+
+    updateSyncSession({
+      accessToken: undefined,
+      refreshToken: undefined,
+      expiresAt: undefined,
+    });
+    throw new Error('OneDrive session expired. Please reconnect in Settings.');
+  }
+
   async getAccessToken(): Promise<string> {
     const session = loadSyncSession();
     if (
@@ -144,7 +224,7 @@ class OneDriveAdapter implements CloudSyncAdapter {
     }
 
     if (!session.refreshToken) {
-      throw new Error('OneDrive session expired. Please reconnect in Settings.');
+      return this.handleExpiredSession(session.account?.email);
     }
 
     const clientId = getOneDriveClientId();
@@ -162,12 +242,16 @@ class OneDriveAdapter implements CloudSyncAdapter {
     });
     const data = (await res.json()) as MsTokenResponse;
     if (!res.ok || !data.access_token) {
+      if (isInvalidGrantError(data)) {
+        return this.handleExpiredSession(session.account?.email);
+      }
       throw new Error(
         data.error_description || data.error || 'OneDrive token refresh failed. Please reconnect.',
       );
     }
 
     const expiresInSec = typeof data.expires_in === 'number' ? data.expires_in : 3600;
+    clearSilentReauthAttempt();
     updateSyncSession({
       providerId: this.id,
       accessToken: data.access_token,

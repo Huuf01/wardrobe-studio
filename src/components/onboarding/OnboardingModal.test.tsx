@@ -84,10 +84,19 @@ describe('OnboardingModal (4-step setup)', () => {
     expect(screen.getByText('Step 1 of 4')).toBeInTheDocument();
     expect(screen.getByText('Microsoft OneDrive')).toBeInTheDocument();
     expect(screen.queryByText('Google Drive')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Zero server storage/i)).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Skip — use offline only/i }));
     expect(screen.getByText('Step 2 of 4')).toBeInTheDocument();
-    expect(screen.getByText('AI Provider (Optional)')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'AI Provider' })).toBeInTheDocument();
+    expect(screen.queryByText(/API keys stay strictly on this device/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Google Gemini' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'OpenAI (ChatGPT)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Offline / Manual Only' })).toBeInTheDocument();
+    expect(screen.queryByText('Anthropic Claude')).not.toBeInTheDocument();
+    expect(screen.queryByText('Mistral AI')).not.toBeInTheDocument();
+    expect(screen.queryByText('Vision + AI Flat-Lay')).not.toBeInTheDocument();
+    expect(screen.queryByText('Free offline cutouts & presets')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Continue/i }));
     expect(onUpdateSettings).toHaveBeenCalledTimes(1);

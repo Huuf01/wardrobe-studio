@@ -6,6 +6,7 @@ export interface PkceSessionData {
   providerId: CloudProviderId;
   verifier: string;
   state: string;
+  silent?: boolean;
 }
 
 export interface OAuthCallbackParams {

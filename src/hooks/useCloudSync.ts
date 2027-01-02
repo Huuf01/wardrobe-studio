@@ -5,6 +5,7 @@ import type { PersonalStyleProfile } from '../services/styling/personalStyleEngi
 import {
   getCloudAdapter,
   handleOAuthRedirectOnBoot,
+  OAuthSilentRedirectError,
   type ActiveCloudProviderId,
   type CloudAccountInfo,
   type CloudSyncStatus,
@@ -107,6 +108,9 @@ export function useCloudSync(options?: UseCloudSyncOptions): CloudSyncController
         }
       }
     } catch (err) {
+      if (err instanceof OAuthSilentRedirectError) {
+        return;
+      }
       const message = err instanceof Error ? err.message : 'Cloud sync failed.';
       setError(message);
       setStatus(typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'error');
@@ -149,12 +153,18 @@ export function useCloudSync(options?: UseCloudSyncOptions): CloudSyncController
           setProviderId(oauthRes.providerId);
           setAccount(oauthRes.account);
           setError(null);
-          toastRef.current?.(`Connected to ${getCloudAdapter(oauthRes.providerId)?.label}. Syncing…`);
-          await syncWithProvider(oauthRes.providerId, false);
+          if (oauthRes.silent) {
+            await syncWithProvider(oauthRes.providerId, true);
+          } else {
+            toastRef.current?.(`Connected to ${getCloudAdapter(oauthRes.providerId)?.label}. Syncing…`);
+            await syncWithProvider(oauthRes.providerId, false);
+          }
         } else {
           setError(oauthRes.error);
           setStatus(providerRef.current === 'none' ? 'disconnected' : 'error');
-          toastRef.current?.(`Cloud sign-in failed: ${oauthRes.error}`);
+          toastRef.current?.(
+            oauthRes.silent ? oauthRes.error : `Cloud sign-in failed: ${oauthRes.error}`,
+          );
         }
         return;
       }

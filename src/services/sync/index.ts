@@ -7,8 +7,11 @@ import type {
 } from './types';
 import { consumePkceSession, parseOAuthCallbackParams } from './pkce';
 import { googleDriveAdapter } from './providers/googleDrive';
-import { oneDriveAdapter } from './providers/onedrive';
+import { oneDriveAdapter, OAuthSilentRedirectError } from './providers/onedrive';
 import { dropboxAdapter } from './providers/dropbox';
+import { updateSyncSession } from './tokenStore';
+
+export { OAuthSilentRedirectError };
 
 export type {
   ActiveCloudProviderId,
@@ -61,22 +64,48 @@ export function getCloudAdapter(id: CloudProviderId): CloudSyncAdapter | null {
 }
 
 export type OAuthBootResult =
-  | { completed: true; providerId: ActiveCloudProviderId; account: CloudAccountInfo }
-  | { completed: false; error: string }
+  | {
+      completed: true;
+      providerId: ActiveCloudProviderId;
+      account: CloudAccountInfo;
+      silent?: boolean;
+    }
+  | { completed: false; error: string; silent?: boolean }
   | null;
+
+const SILENT_INTERACTION_ERRORS = new Set([
+  'login_required',
+  'interaction_required',
+  'consent_required',
+  'account_selection_required',
+]);
 
 export async function handleOAuthRedirectOnBoot(): Promise<OAuthBootResult> {
   const params = parseOAuthCallbackParams();
   if (!params) return null;
 
+  const pkce = consumePkceSession();
+
   if (params.error) {
+    if (pkce?.silent && SILENT_INTERACTION_ERRORS.has(params.error)) {
+      updateSyncSession({
+        accessToken: undefined,
+        refreshToken: undefined,
+        expiresAt: undefined,
+      });
+      return {
+        completed: false,
+        silent: true,
+        error: 'Your OneDrive session expired. Please reconnect in Settings.',
+      };
+    }
     return {
       completed: false,
+      silent: pkce?.silent,
       error: params.errorDescription || params.error,
     };
   }
 
-  const pkce = consumePkceSession();
   if (!pkce || !params.code) {
     return {
       completed: false,
@@ -87,6 +116,7 @@ export async function handleOAuthRedirectOnBoot(): Promise<OAuthBootResult> {
   if (params.state !== pkce.state) {
     return {
       completed: false,
+      silent: pkce.silent,
       error: 'OAuth state mismatch detected. Please try connecting again.',
     };
   }
@@ -95,6 +125,7 @@ export async function handleOAuthRedirectOnBoot(): Promise<OAuthBootResult> {
   if (!adapter || !adapter.handleRedirectCallback) {
     return {
       completed: false,
+      silent: pkce.silent,
       error: 'Selected cloud provider does not support redirect OAuth.',
     };
   }
@@ -105,10 +136,12 @@ export async function handleOAuthRedirectOnBoot(): Promise<OAuthBootResult> {
       completed: true,
       providerId: adapter.id,
       account,
+      silent: pkce.silent,
     };
   } catch (err) {
     return {
       completed: false,
+      silent: pkce.silent,
       error: err instanceof Error ? err.message : 'Cloud sign-in failed.',
     };
   }
